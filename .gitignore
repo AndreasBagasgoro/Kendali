@@ -28,9 +28,14 @@ yarn-error.log*
 pnpm-debug.log*
 
 # Env files
-.env
+# .env
+.env.copy
 .env.*
 !.env.example
+
+# PRD
+# PRD.md
+PRD.md.copy
 
 # OS/editor
 .DS_Store
