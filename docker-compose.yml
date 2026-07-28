@@ -14,6 +14,9 @@ services:
       NODE_ENV: production
       HOST: "0.0.0.0"
       PORT: "3000"
+      DATABASE_URL: ${DB_URL}              # Pakai hostname 'postgres' (Docker network)
+    depends_on:
+      - postgres
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://localhost:3000/health"]
       interval: 30s
@@ -27,9 +30,11 @@ services:
     restart: always
     expose:
       - 5432
+    ports:
+      - "5432:5432"                        # Expose ke host untuk drizzle-kit / migrate
     volumes:
       - "./init/postgres:/docker-entrypoint-initdb.d"
-      - "./data/postgres_data:/var/lib/postgresql/data"
+      - "./data/postgres_data:/var/lib/postgresql"
     environment:
       POSTGRES_DB:       ${DB_DATABASE}
       POSTGRES_USER:     ${DB_USERNAME}

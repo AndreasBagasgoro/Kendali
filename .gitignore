@@ -30,15 +30,20 @@ pnpm-debug.log*
 # Env files
 # .env
 .env.copy
+.env
 .env.*
 !.env.example
 
 # PRD
 # PRD.md
-PRD.md.copy
+PRD.md
 
 # OS/editor
 .DS_Store
 Thumbs.db
 .vscode/
 .idea/
+
+# Docker volumes & database data (jangan commit data runtime!)
+data/
+init/postgres/*.sql
