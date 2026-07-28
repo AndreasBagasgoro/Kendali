@@ -7,7 +7,7 @@ services:
     container_name: kendali-api
     restart: unless-stopped
     ports:
-      - "3000:3000"
+      - "8080:3000"                        # Diubah ke 8080 agar port 3000 lokal bebas untuk npm run dev
     env_file:
       - apps/api/.env                     # Buat dari apps/api/.env.example
     environment:
@@ -18,7 +18,7 @@ services:
     depends_on:
       - postgres
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://localhost:3000/health"]
+      test: ["CMD", "wget", "-qO-", "http://localhost:3000/api/v1/health"]
       interval: 30s
       timeout: 5s
       retries: 3

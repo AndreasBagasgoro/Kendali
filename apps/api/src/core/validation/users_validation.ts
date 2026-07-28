@@ -1,4 +1,4 @@
-import { usersTable } from '@/modules/users/schema/users.schema';
+import { usersTable } from '../../modules/users/schema/users.schema';
 import { createInsertSchema, createSelectSchema } from 'drizzle-orm/zod';
 
 export const insertUserSchema = createInsertSchema(usersTable);

@@ -1,15 +1,22 @@
+import * as dotenv from 'dotenv';
+dotenv.config(); // Harus paling atas sebelum import yang pakai process.env
+
 import Fastify, { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import cors from '@fastify/cors';
 import fastifyStatic from '@fastify/static';
 import path from 'path';
+import { db } from './core/database/client';
+import { sql } from 'drizzle-orm';
+import { authRoutes } from './modules/auth';
 
 // Menginisiasi instance Fastify dengan logger bawaan (Pino)
 const app: FastifyInstance = Fastify({
   logger: process.env.NODE_ENV === 'production' ? true : {
     transport: {
-      target: 'pino-pretty', // Pastikan Anda menginstal pino-pretty di devDependencies
+      target: 'pino-pretty',
     },
   },
+  ignoreTrailingSlash: true,  // /health dan /health/ dianggap sama
 });
 
 const startServer = async () => {
@@ -20,8 +27,10 @@ const startServer = async () => {
       credentials: true,
     });
 
-    // 2. Daftarkan API Routes Anda (Sesuai dengan PRD, memiliki awalan /api/v1)
-    // Idealnya kode route dipisah ke file src/app.ts lalu di-import ke sini.
+    // 2. Daftarkan Module Routes
+    await app.register(authRoutes);
+
+    // 3. Daftarkan API Routes health check
     app.get('/api/v1/health', async (_request: FastifyRequest, reply: FastifyReply) => {
       return reply.send({
         success: true,
@@ -29,10 +38,27 @@ const startServer = async () => {
       });
     });
 
+    // Cek koneksi database
+    app.get('/api/v1/health/db', async (_request: FastifyRequest, reply: FastifyReply) => {
+      try {
+        await db.execute(sql`SELECT 1`);
+        return reply.send({
+          success: true,
+          data: { database: 'connected', timestamp: new Date() },
+        });
+      } catch (error) {
+        return reply.status(503).send({
+          success: false,
+          error: {
+            code: 'DB_UNAVAILABLE',
+            message: error instanceof Error ? error.message : 'Database connection failed',
+          },
+        });
+      }
+    });
+
     // 3. Konfigurasi Frontend Vite (HANYA BERJALAN SAAT PRODUCTION / DI DALAM DOCKER)
     if (process.env.NODE_ENV === 'production') {
-      // Mengarahkan path ke folder hasil build Vite (apps/web/dist)
-      // Karena file ini nantinya berada di apps/api/dist/server.js, kita naik 2 tingkat
       const frontendDistPath = path.join(__dirname, '../../web/dist');
 
       await app.register(fastifyStatic, {
