@@ -2,6 +2,8 @@ import * as argon2 from 'argon2';
 import * as crypto from 'crypto';
 import jwt from 'jsonwebtoken'; 
 import * as repo from '../repository/auth.repository';
+import * as usersModule from '../../users';
+import { eventBus } from '../../../core/events/event-bus';
 
 const JWT_SECRET = process.env.JWT_SECRET || 'dev-secret-change-me';
 const ACCESS_TOKEN_EXPIRY = '15m';
@@ -26,12 +28,12 @@ export function verifyAccessToken(token: string): { sub: string } {
 // ── Register ──
 
 export async function register(data: { email: string; name: string; password: string }) {
-  const existing = await repo.findUserByEmail(data.email);
+  const existing = await usersModule.getUserByEmail(data.email);
   if (existing) {
     throw { statusCode: 409, code: 'EMAIL_TAKEN', message: 'Email sudah terdaftar' };
   }
 
-  const user = await repo.createUser({ email: data.email, name: data.name });
+  const user = await usersModule.createNewUser({ email: data.email, name: data.name });
   const passwordHash = await argon2.hash(data.password);
 
   await repo.createAuthIdentity({
@@ -51,13 +53,20 @@ export async function register(data: { email: string; name: string; password: st
     expiresAt,
   });
 
+  // EMIT EVENT: User terdaftar, modul lain (Finance/Notif) bisa merespons di background!
+  eventBus.emit('user.registered', {
+    userId: user.userId,
+    email: user.email,
+    name: user.name,
+  });
+
   return { user, accessToken, refreshToken: rawRefreshToken };
 }
 
 // ── Login ──
 
 export async function login(data: { email: string; password: string; userAgent?: string; ipAddress?: string }) {
-  const user = await repo.findUserByEmail(data.email);
+  const user = await usersModule.getUserByEmail(data.email);
   if (!user) {
     throw { statusCode: 401, code: 'INVALID_CREDENTIALS', message: 'Email atau password salah' };
   }
@@ -97,7 +106,7 @@ export async function refresh(rawRefreshToken: string) {
     throw { statusCode: 401, code: 'TOKEN_EXPIRED', message: 'Refresh token tidak valid atau sudah expired' };
   }
 
-  const user = await repo.findUserById(storedToken.userId);
+  const user = await usersModule.getUserById(storedToken.userId);
   if (!user) {
     throw { statusCode: 401, code: 'USER_NOT_FOUND', message: 'User tidak ditemukan' };
   }
@@ -131,7 +140,7 @@ export async function logout(rawRefreshToken: string) {
 // ── Get Profile ──
 
 export async function getProfile(userId: string) {
-  const user = await repo.findUserById(userId);
+  const user = await usersModule.getUserById(userId);
   if (!user) {
     throw { statusCode: 404, code: 'USER_NOT_FOUND', message: 'User tidak ditemukan' };
   }
@@ -156,4 +165,74 @@ export async function changePassword(userId: string, oldPassword: string, newPas
 
   // Revoke semua refresh token setelah ganti password
   await repo.revokeAllUserTokens(userId);
+}
+
+// ── Google OAuth Callback Handler ──
+export async function googleCallbackHandler(googleTokenResponse: any, ipAddress?: string, userAgent?: string) {
+  const accessTokenString = googleTokenResponse.token?.access_token || googleTokenResponse.access_token;
+
+  const response = await fetch('https://www.googleapis.com/oauth2/v2/userinfo', {
+    headers: { Authorization: `Bearer ${accessTokenString}` },
+  });
+  
+  if (!response.ok) {
+    throw { statusCode: 401, code: 'OAUTH_FAILED', message: 'Gagal mengambil data dari Google' };
+  }
+  
+  const googleUser = (await response.json()) as any;
+  const providerUserId = googleUser.id;
+  const email = googleUser.email;
+  const isEmailVerified = googleUser.verified_email;
+  const name = googleUser.name;
+
+  // 2. Cek apakah Auth Identity sudah ada
+  let authIdentity = await repo.findAuthByProviderId('google', providerUserId);
+  let userId: string;
+
+  if (authIdentity) {
+    userId = authIdentity.userId;
+  } else {
+    // 3. Jika Identity Google belum ada, cek berdasarkan Email
+    const existingUser = await usersModule.getUserByEmail(email);
+    
+    if (existingUser) {
+      if (!isEmailVerified) {
+        throw { statusCode: 400, code: 'EMAIL_UNVERIFIED', message: 'Email Google belum terverifikasi, silakan login manual dan tautkan akun.' };
+      }
+      // Auto-link: Email ada dan terverifikasi -> tambahkan Google ke user yang sama
+      userId = existingUser.userId;
+      await repo.createAuthIdentity({
+        userId,
+        provider: 'google',
+        providerUserId,
+        emailAtProvider: email,
+      });
+    } else {
+      // 4. Jika User belum ada sama sekali -> Buat User baru & Auth Identity Google
+      const newUser = await usersModule.createNewUser({ email, name, });
+      userId = newUser.userId;
+      await repo.createAuthIdentity({
+        userId,
+        provider: 'google',
+        providerUserId,
+        emailAtProvider: email,
+      });
+
+      // Emit event (hanya jika mendaftar sebagai user baru)
+      eventBus.emit('user.registered', { userId: newUser.userId, email: newUser.email, name: newUser.name});
+    }
+  }
+
+  // 5. Generate Token Lokal
+  const user = await usersModule.getUserById(userId);
+  if (!user) throw { statusCode: 500, code: 'USER_NOT_FOUND', message: 'Gagal mendapatkan data user setelah login' };
+
+  const accessToken = generateAccessToken(userId);
+  const refreshTokenString = crypto.randomBytes(40).toString('hex');
+  const tokenHash = hashToken(refreshTokenString);
+  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 hari
+
+  await repo.createRefreshToken({ userId, tokenHash, expiresAt, ipAddress, userAgent });
+
+  return { user, accessToken, refreshToken: refreshTokenString };
 }

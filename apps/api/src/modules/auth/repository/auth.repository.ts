@@ -1,29 +1,8 @@
 import { db } from '../../../core/database/client';
-import { usersTable } from '../../../modules/users/schema/users.schema';
 import { AuthTable } from '../schema/auth.schema';
 import { RefreshTokensTable } from '../schema/refresh_tokens.schema';
 import { eq, and, isNull } from 'drizzle-orm';
 
-// ── Users ──
-
-export async function findUserByEmail(email: string) {
-  const [user] = await db.select().from(usersTable).where(eq(usersTable.email, email)).limit(1);
-  return user ?? null;
-}
-
-export async function findUserById(userId: string) {
-  const [user] = await db.select().from(usersTable).where(eq(usersTable.userId, userId)).limit(1);
-  return user ?? null;
-}
-
-export async function createUser(data: { email: string; name: string }) {
-  const [user] = await db.insert(usersTable).values({
-    email: data.email,
-    name: data.name,
-    avatarUrl: '',
-  }).returning();
-  return user;
-}
 
 // ── Auth Identity ──
 
@@ -34,9 +13,17 @@ export async function findAuthByUserId(userId: string, provider: 'password' | 'g
   return auth ?? null;
 }
 
+export async function findAuthByProviderId(provider: 'google', providerUserId: string) {
+  const [auth] = await db.select().from(AuthTable)
+    .where(and(eq(AuthTable.provider, provider), eq(AuthTable.providerUserId, providerUserId)))
+    .limit(1);
+  return auth ?? null;
+}
+
 export async function createAuthIdentity(data: {
   userId: string;
   provider: 'password' | 'google';
+  providerUserId?: string;
   passwordHash?: string;
   emailAtProvider?: string;
 }) {

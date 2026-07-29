@@ -7,7 +7,16 @@ import fastifyStatic from '@fastify/static';
 import path from 'path';
 import { db } from './core/database/client';
 import { sql } from 'drizzle-orm';
-import { authRoutes } from './modules/auth';
+import authRoutes from './modules/auth/routes/auth.routes';
+import userRoutes from './modules/users/routes/user.routes';
+import oauthPlugin from '@fastify/oauth2';
+
+// ── Extend Fastify Instance (Opsi untuk TypeScript agar mengenali fastify.Kendali) ──
+declare module 'fastify' {
+  interface FastifyInstance {
+    Kendali: import('@fastify/oauth2').OAuth2Namespace;
+  }
+}
 
 // Menginisiasi instance Fastify dengan logger bawaan (Pino)
 const app: FastifyInstance = Fastify({
@@ -27,11 +36,30 @@ const startServer = async () => {
       credentials: true,
     });
 
-    // 2. Daftarkan Module Routes
-    await app.register(authRoutes);
+    // 2. Tentukan Global API Prefix
+    const API_PREFIX = '/api/v1';
 
-    // 3. Daftarkan API Routes health check
-    app.get('/api/v1/health', async (_request: FastifyRequest, reply: FastifyReply) => {
+    // 3. Daftarkan OAuth2 Plugin Google
+    await app.register(oauthPlugin, {
+      name: 'Kendali',
+      credentials: {
+        client: {
+          id: process.env.GOOGLE_CLIENT_ID || '',
+          secret: process.env.GOOGLE_CLIENT_SECRET || ''
+        },
+        auth: oauthPlugin.GOOGLE_CONFIGURATION
+      },
+      startRedirectPath: `${API_PREFIX}/auth/oauth/google/login`,
+      callbackUri: `http://localhost:3000${API_PREFIX}/auth/oauth/google`,
+      scope: ['profile', 'email']
+    });
+
+    // 4. Daftarkan Module Routes
+    await app.register(authRoutes, { prefix: `${API_PREFIX}/auth` });
+    await app.register(userRoutes, { prefix: `${API_PREFIX}/users` });
+
+    // 4. Daftarkan API Routes health check
+    app.get(`${API_PREFIX}/health`, async (_request: FastifyRequest, reply: FastifyReply) => {
       return reply.send({
         success: true,
         data: { message: 'Sistem Personal OS Kendali Berjalan Normal', timestamp: new Date() },
@@ -39,7 +67,7 @@ const startServer = async () => {
     });
 
     // Cek koneksi database
-    app.get('/api/v1/health/db', async (_request: FastifyRequest, reply: FastifyReply) => {
+    app.get(`${API_PREFIX}/health/db`, async (_request: FastifyRequest, reply: FastifyReply) => {
       try {
         await db.execute(sql`SELECT 1`);
         return reply.send({

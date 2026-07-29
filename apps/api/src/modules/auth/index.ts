@@ -1,2 +1,1 @@
-export { verifyAccessToken } from './service/auth.service';
-export { default as authRoutes } from './routes/auth.routes';
+export { verifyAccessToken, changePassword } from './service/auth.service';
