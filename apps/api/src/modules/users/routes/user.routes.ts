@@ -89,8 +89,23 @@ const userRoutes: FastifyPluginAsync = async (fastify): Promise<void> => {
     }
   });
 
-  fastify.get('/me/identitites', { preHandler: [requireAuth] }, async (request, reply) => {
-
+  // GET /me/identities (protected)
+  fastify.get('/me/identities', { preHandler: [requireAuth] }, async (request, reply) => {
+    try {
+      const userId = request.user!.userId;
+      const providers = await userService.getUserIdentities(userId);
+      
+      return reply.send({
+        success: true,
+        message: 'Daftar metode login berhasil diambil',
+        data: providers, // misal: ['password', 'google']
+      });
+    } catch (err: any) {
+      return reply.status(err.statusCode || 500).send({ 
+        success: false, 
+        error: { code: err.code || 'INTERNAL_ERROR', message: err.message } 
+      });
+    }
   });
    
   fastify.post('/me/identitites/google', { preHandler: [requireAuth] }, async (request, reply) => {

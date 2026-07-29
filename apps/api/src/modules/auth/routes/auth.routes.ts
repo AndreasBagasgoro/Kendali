@@ -97,15 +97,24 @@ const authRoutes: FastifyPluginAsync = async (fastify): Promise<void> => {
 
   // POST /logout
   fastify.post('/logout', async (request, reply) => {
-    const { refreshToken } = request.body as { refreshToken: string };
-    if (refreshToken) {
+    try {
+      const { refreshToken } = request.body as { refreshToken: string };
       await authService.logout(refreshToken);
+      return reply.send({ success: true, message: 'Logout berhasil' });
+    } catch (err: any) {
+      return reply.status(err.statusCode || 500).send({ success: false, error: { code: err.code, message: err.message } });
     }
-    return reply.send({ success: true, message: 'Logout berhasil' });
   });
 
+  // POST /logout-all
   fastify.post('/logout-all', async (request, reply) => {
-
+    try {
+      const { refreshToken } = request.body as { refreshToken: string };
+      await authService.logoutAll(refreshToken);
+      return reply.send({ success: true, message: 'Berhasil logout dari semua device' });
+    } catch (err: any) {
+      return reply.status(err.statusCode || 500).send({ success: false, error: { code: err.code, message: err.message } });
+    }
   });
 
 };

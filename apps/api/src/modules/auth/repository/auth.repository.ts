@@ -20,6 +20,12 @@ export async function findAuthByProviderId(provider: 'google', providerUserId: s
   return auth ?? null;
 }
 
+export async function findAllProvidersByUserId(userId: string) {
+  const auths = await db.select({ provider: AuthTable.provider }).from(AuthTable)
+    .where(eq(AuthTable.userId, userId));
+  return auths.map(a => a.provider);
+}
+
 export async function createAuthIdentity(data: {
   userId: string;
   provider: 'password' | 'google';

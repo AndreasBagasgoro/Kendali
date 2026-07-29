@@ -130,11 +130,33 @@ export async function refresh(rawRefreshToken: string) {
 // ── Logout ──
 
 export async function logout(rawRefreshToken: string) {
+  if (!rawRefreshToken) {
+    throw { statusCode: 400, code: 'VALIDATION_ERROR', message: 'Refresh token wajib diisi' };
+  }
+
   const tokenHash = hashToken(rawRefreshToken);
   const storedToken = await repo.findRefreshTokenByHash(tokenHash);
-  if (storedToken) {
-    await repo.revokeRefreshToken(storedToken.refreshTokenId);
+
+  if (!storedToken) {
+    throw { statusCode: 401, code: 'INVALID_TOKEN', message: 'Refresh token tidak valid atau sudah expired' };
   }
+
+  await repo.revokeRefreshToken(storedToken.refreshTokenId);
+}
+
+export async function logoutAll(rawRefreshToken: string) {
+  if (!rawRefreshToken) {
+    throw { statusCode: 400, code: 'VALIDATION_ERROR', message: 'Refresh token wajib diisi' };
+  }
+
+  const tokenHash = hashToken(rawRefreshToken);
+  const storedToken = await repo.findRefreshTokenByHash(tokenHash);
+
+  if (!storedToken) {
+    throw { statusCode: 401, code: 'INVALID_TOKEN', message: 'Refresh token tidak valid atau sudah expired' };
+  }
+
+  await repo.revokeAllUserTokens(storedToken.userId);
 }
 
 // ── Get Profile ──
@@ -145,6 +167,10 @@ export async function getProfile(userId: string) {
     throw { statusCode: 404, code: 'USER_NOT_FOUND', message: 'User tidak ditemukan' };
   }
   return user;
+}
+
+export async function getUserProviders(userId: string) {
+  return repo.findAllProvidersByUserId(userId);
 }
 
 // ── Change Password ──

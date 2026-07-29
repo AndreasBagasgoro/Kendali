@@ -18,6 +18,8 @@ export async function getUserById(userId: string) {
   return userRepository.findUserById(userId);
 }
 
+
+
 /**
  * Membuat user baru.
  * Berisi business logic terkait user sebelum disimpan ke DB.
@@ -38,5 +40,12 @@ export async function changeUserPassword(userId: string, oldPass: string, newPas
 
 export async function updateUserProfile(userId: string, data:{name?: string, avatarUrl?: string , currency?: string, timezone?: string}) {
   return userRepository.updateUserProfile(userId, data);
+}
+
+/**
+ * Mengambil daftar provider (metode login) yang tertaut ke akun user.
+ */
+export async function getUserIdentities(userId: string) {
+  return authModule.getUserProviders(userId);
 }
 

@@ -1,1 +1,1 @@
-export { verifyAccessToken, changePassword } from './service/auth.service';
+export { verifyAccessToken, changePassword, getUserProviders } from './service/auth.service';
