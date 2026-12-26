@@ -5,7 +5,7 @@
 | **Status** | Draf 1, menunggu tinjauan |
 | **Tanggal** | 27 Desember 2026 |
 | **Cakupan** | Seluruh produk: rancangan awal dan tiga fitur tambahan |
-| **Platform** | Web (React) dan API (Fastify, PostgreSQL) |
+| **Platform** | Aplikasi iOS dan Android (React Native, Expo) sebagai aplikasi utama; dashboard web (React) sebagai pendamping; satu API bersama (Fastify, PostgreSQL) |
 
 ## 1. Ringkasan
 
@@ -17,7 +17,9 @@ Tiga fitur tambahan yang sudah dipilih:
 2. **Aman dibelanjakan hari ini:** satu angka harian yang sudah memperhitungkan tagihan, utang, dan tabungan.
 3. **Habit yang menabung:** habit yang selesai menambah janji menabung ke sebuah target.
 
-**Kondisi saat ini:** kode autentikasi dan profil sudah ada di API. Modul lain baru berupa skema database, dan web masih template bawaan.
+**Kondisi saat ini:** kode autentikasi dan profil sudah ada di API. Modul lain baru berupa skema database, aplikasi mobile belum ada, dan web masih template bawaan.
+
+**Pembagian peran:** mobile untuk pemakaian harian dan dashboard ringkas; web untuk laporan mendalam, tabel transaksi, ubah massal, dan ekspor. Semua angka dihitung di API agar keduanya selalu sama.
 
 ## 2. Masalah
 
@@ -55,7 +57,8 @@ Semua angka adalah hipotesis awal dan ditinjau setelah ada data satu bulan.
 - **Banyak mata uang.** Versi pertama memakai satu mata uang per pengguna, agar total saldo tidak memerlukan kurs.
 - **Investasi, pajak, dan akuntansi usaha.** Ini kebutuhan yang berbeda dari pengelolaan uang harian.
 - **Tugas, kalender, dan catatan.** Ditunda sampai tiga pilar terbukti dipakai.
-- **Aplikasi mobile native.** Web dibuat responsif lebih dulu.
+- **Semua fitur mobile di web.** Check-in habit dan split bill lebih sering dipakai dari ponsel.
+- **Mode offline.** Versi pertama memerlukan internet; tanpa koneksi, sesi tetap ada dan pengguna bisa mencoba lagi.
 
 Ide yang sudah dipertimbangkan tetapi belum dipilih: catat cepat lewat teks, scan struk, pengelola langganan khusus, dan review mingguan.
 
@@ -146,15 +149,16 @@ sisa hari ini  = jatah hari ini − belanja hari ini
 
 | ID | Prioritas | Persyaratan | Kriteria penerimaan |
 |---|---|---|---|
-| AU-1 | P0 | Daftar, login email, login Google, perpanjang sesi, logout satu/semua perangkat | Alur berjalan dari web; refresh token lama ditolak setelah diperbarui |
-| AU-2 | P0 | Tautkan Google ke akun yang sudah login | Memakai alur OAuth yang terikat pada pengguna itu; akun Google milik pengguna lain ditolak |
+| AU-1 | P0 | Daftar, login email, login Google, perpanjang sesi, logout satu/semua perangkat | Alur berjalan dari aplikasi mobile; refresh token lama ditolak setelah diperbarui, kecuali percobaan ulang dalam 60 detik karena koneksi putus; pemakaian ulang setelah itu mencabut semua sesi |
+| AU-2 | P0 | Tautkan dan lepas metode login | Google ditautkan dengan token native yang diverifikasi API; akun Google milik pengguna lain ditolak; metode login terakhir tidak bisa dilepas |
 | AU-3 | P0 | Rahasia wajib dikonfigurasi | API menolak menyala bila `JWT_SECRET` kosong |
 | AU-4 | P0 | Batasi percobaan login | Setelah 5 kali gagal dalam 15 menit per email dan IP, respons 429 |
 | AU-5 | P0 | Pendaftaran bersifat atomik | Bila satu langkah gagal, tidak ada data pengguna tersisa; email sampai 255 karakter diterima |
 | AU-6 | P0 | Aturan password seragam | Minimal 8 karakter saat daftar, ganti, dan tambah password |
-| AU-7 | P0 | URL callback OAuth dari konfigurasi | Login Google berjalan di lokal dan produksi |
+| AU-7 | P0 | Login Google tanpa URL callback | Aplikasi mengirim ID token; API memverifikasinya dengan client ID dari konfigurasi, di lokal dan produksi |
 | AU-8 | P1 | Verifikasi email dan lupa password | Tautan sekali pakai dan memiliki masa berlaku |
-| AU-9 | P0 sebelum rilis publik | Ekspor dan hapus akun | Data keuangan bisa diunduh sebagai CSV; penghapusan mencakup semua modul |
+| AU-9 | P0 sebelum rilis publik | Ekspor dan hapus akun | Data keuangan bisa diunduh sebagai CSV; penghapusan mencakup semua modul dan bisa dilakukan dari dalam aplikasi |
+| AU-10 | P0 sebelum rilis App Store | Login dengan Apple | Setara dengan login Google dan mendukung email tersembunyi |
 
 ### 7.2 Akun dan kategori
 
@@ -275,7 +279,8 @@ Mulai dengan menghitung langsung dari data sumber. Tabel snapshot baru dipakai b
 | NT-1 | P1 | Kotak notifikasi di aplikasi | Bisa ditandai dibaca, satu per satu atau semuanya |
 | NT-2 | P1 | Pemicu: anggaran, tenggat target, target tercapai, habit, utang jatuh tempo, janji menabung | Tidak ada notifikasi ganda untuk kejadian yang sama |
 | NT-3 | P1 | Atur per jenis notifikasi | Jenis yang dimatikan tidak dibuat |
-| NT-4 | P2 | Email dan push | Pembuatan notifikasi terpisah dari pengirimannya |
+| NT-4 | P1 | Push notification | Izin diminta saat fitur pertama kali diperlukan; pembuatan notifikasi terpisah dari pengirimannya |
+| NT-5 | P2 | Email | Memakai pemicu yang sama dengan push |
 
 ### 7.14 Persyaratan umum
 
@@ -284,7 +289,8 @@ Mulai dengan menghitung langsung dari data sumber. Tabel snapshot baru dipakai b
 - **Waktu:** batas hari mengikuti zona waktu pengguna, dengan nilai awal `Asia/Jakarta`.
 - **Validasi:** memakai skema Zod bersama di `packages/shared-schema`; format error API seragam.
 - **Kinerja:** p95 API ≤ 500 ms dengan 10.000 transaksi per pengguna.
-- **Tampilan:** bisa dipakai pada lebar 360 px, dengan status memuat, kosong, dan gagal di setiap layar.
+- **Tampilan mobile:** bisa dipakai pada lebar 360 dp di iOS dan Android, dengan status memuat, kosong, dan gagal di setiap layar.
+- **Penyimpanan sesi:** refresh token disimpan di Keychain/Keystore pada mobile dan cookie httpOnly pada web.
 - **Privasi:** nominal, nama kontak, password, dan token tidak ditulis ke log.
 - **Pengujian:** semua baris tabel 5.1 dan contoh di 5.2–5.3 memiliki tes otomatis.
 
@@ -327,18 +333,19 @@ Sebagian besar metrik dihitung dengan SQL dari data aplikasi. Waktu pencatatan d
 
 ## 10. Tahapan
 
-Belum ada tenggat. Setiap tahap mencakup API, web, dan tes, serta selesai bila seluruh P0-nya terpenuhi.
+Belum ada tenggat. Setiap tahap mencakup API, aplikasi mobile, dan tes, serta selesai bila seluruh P0-nya terpenuhi.
 
 | Tahap | Isi | Bergantung pada |
 |---|---|---|
-| **0. Fondasi** | AU-1 sampai AU-7, penanganan error, validasi, perbaikan skema, kerangka web | |
+| **0. Fondasi** | AU-1 sampai AU-7, penanganan error, validasi, perbaikan skema, kerangka aplikasi mobile | |
 | **1. Keuangan inti** | Akun, kategori, transaksi, sesuaikan saldo | 0 |
 | **2. Harian** | Habit dan layar "Hari ini" | 0, 1 |
+| **Dashboard web** | Login web, laporan, tabel transaksi, ubah massal, ekspor CSV; memakai API yang sama | 2 |
 | **3. Uang bersama** | Utang-piutang, lalu split bill | 1 |
 | **4. Perencanaan** | Transaksi berulang, target, aman dibelanjakan | 1, 3 |
 | **5. Pembeda** | Habit yang menabung | 2, 4 |
 | **6. Wawasan** | Anggaran, analitik, notifikasi | 1–5 |
-| **Rilis publik** | AU-8, AU-9, dan tinjauan keamanan | Tahap yang dipilih |
+| **Rilis publik** | AU-8, AU-9, AU-10, dan tinjauan keamanan | Tahap yang dipilih |
 
 **Titik uji pertama ada di akhir tahap 2.** Pakai sendiri selama 14 hari sebelum melanjutkan. Bila pencatatan terasa berat, dahulukan "catat cepat" daripada split bill.
 

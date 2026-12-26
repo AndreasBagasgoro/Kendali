@@ -57,28 +57,6 @@ const authRoutes: FastifyPluginAsync = async (fastify): Promise<void> => {
     }
   });
 
-  // GET /oauth/google (Callback Endpoint untuk @fastify/oauth2)
-  fastify.get('/oauth/google', async (request, reply) => {
-    try {
-      const token = await fastify.Kendali.getAccessTokenFromAuthorizationCodeFlow(request);
-      const ipAddress = request.ip;
-      const userAgent = request.headers['user-agent'];
-      
-      const result = await authService.googleCallbackHandler(token, ipAddress, userAgent);
-
-      return reply.send({
-        success: true,
-        message: 'Login Google berhasil',
-        data: result
-      });
-    } catch (err: any) {
-      return reply.status(err.statusCode || 500).send({
-        success: false,
-        error: { code: err.code || 'OAUTH_FAILED', message: err.message || 'Gagal login dengan Google' }
-      });
-    }
-  });
-
   // POST /refresh
   fastify.post('/refresh', async (request, reply) => {
     const { refreshToken } = request.body as { refreshToken: string };

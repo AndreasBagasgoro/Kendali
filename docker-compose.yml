@@ -37,3 +37,17 @@ services:
     volumes:
       - "./init/postgres:/docker-entrypoint-initdb.d"
       - "./data/postgres_data:/var/lib/postgresql"
+
+  # Database khusus tes: data hanya di memori, hilang saat container berhenti.
+  # Jalankan: docker compose --profile test up -d postgres-test
+  postgres-test:
+    image: postgres:alpine
+    profiles: ["test"]
+    ports:
+      - "127.0.0.1:55432:5432"
+    environment:
+      POSTGRES_USER: test
+      POSTGRES_PASSWORD: test
+      POSTGRES_DB: kendali_test
+    tmpfs:
+      - /var/lib/postgresql

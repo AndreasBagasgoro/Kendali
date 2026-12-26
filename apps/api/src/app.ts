@@ -1,39 +1,63 @@
-import { join } from 'node:path'
-import AutoLoad, { AutoloadPluginOptions } from '@fastify/autoload'
-import { FastifyPluginAsync, FastifyServerOptions } from 'fastify'
+import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastify';
+import { sql } from 'drizzle-orm';
+import type { AppConfig } from './core/config';
+import { db } from './core/database/client';
+import authRoutes from './modules/auth/routes/auth.routes';
+import userRoutes from './modules/users/routes/user.routes';
 
-export interface AppOptions extends FastifyServerOptions, Partial<AutoloadPluginOptions> {
+const API_PREFIX = '/api/v1';
 
-}
-// Pass --options via CLI arguments in command to enable these options.
-const options: AppOptions = {
-}
-
-const app: FastifyPluginAsync<AppOptions> = async (
-  fastify,
-  opts
-): Promise<void> => {
-  // Place here your custom code!
-
-  // Do not touch the following lines
-
-  // This loads all plugins defined in plugins
-  // those should be support plugins that are reused
-  // through your application
-  // eslint-disable-next-line no-void
-  void fastify.register(AutoLoad, {
-    dir: join(__dirname, 'plugins'),
-    options: opts
-  })
-
-  // This loads all plugins defined in routes
-  // define your routes in one of these
-  // eslint-disable-next-line no-void
-  void fastify.register(AutoLoad, {
-    dir: join(__dirname, 'routes'),
-    options: opts
-  })
+function loggerOptions(config: AppConfig): FastifyServerOptions['logger'] {
+  if (process.env.NODE_ENV === 'test') return false;
+  return {
+    serializers: {
+      // Query string dibuang karena bisa memuat data pribadi.
+      req: (request) => ({
+        method: request.method,
+        url: request.url.split('?')[0],
+        remoteAddress: request.ip,
+      }),
+    },
+    ...(config.isProduction ? {} : { transport: { target: 'pino-pretty' } }),
+  };
 }
 
-export default app
-export { app, options }
+export async function buildApp(config: AppConfig): Promise<FastifyInstance> {
+  const app = Fastify({
+    logger: loggerOptions(config),
+    routerOptions: { ignoreTrailingSlash: true },
+  });
+
+  app.setNotFoundHandler((request, reply) => {
+    return reply.code(404).send({
+      success: false,
+      error: {
+        code: 'NOT_FOUND',
+        message: `Endpoint ${request.method} ${request.url.split('?')[0]} tidak ditemukan`,
+      },
+    });
+  });
+
+  await app.register(authRoutes, { prefix: `${API_PREFIX}/auth` });
+  await app.register(userRoutes, { prefix: `${API_PREFIX}/users` });
+
+  app.get(`${API_PREFIX}/health`, async () => ({
+    success: true,
+    data: { message: 'Sistem Personal OS Kendali Berjalan Normal', timestamp: new Date() },
+  }));
+
+  app.get(`${API_PREFIX}/health/db`, async (request, reply) => {
+    try {
+      await db.execute(sql`SELECT 1`);
+      return { success: true, data: { database: 'connected', timestamp: new Date() } };
+    } catch (error) {
+      request.log.error(error);
+      return reply.code(503).send({
+        success: false,
+        error: { code: 'DB_UNAVAILABLE', message: 'Database tidak dapat dihubungi' },
+      });
+    }
+  });
+
+  return app;
+}

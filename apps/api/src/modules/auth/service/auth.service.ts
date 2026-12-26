@@ -3,10 +3,11 @@ import * as crypto from 'crypto';
 import jwt from 'jsonwebtoken'; 
 import * as repo from '../repository/auth.repository';
 import * as usersModule from '../../users';
+import { getConfig } from '../../../core/config';
 import { eventBus } from '../../../core/events/event-bus';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'dev-secret-change-me';
-const ACCESS_TOKEN_EXPIRY = '60m';
+const JWT_SECRET = getConfig().jwtSecret;
+const ACCESS_TOKEN_EXPIRY = '15m';
 const REFRESH_TOKEN_EXPIRY_DAYS = 7;
 
 function hashToken(token: string): string {

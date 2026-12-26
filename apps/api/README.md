@@ -1,23 +1,18 @@
-# Getting Started with [Fastify-CLI](https://www.npmjs.com/package/fastify-cli)
-This project was bootstrapped with Fastify-CLI.
+# API Kendali
 
-## Available Scripts
+Fastify, Drizzle, dan PostgreSQL.
 
-In the project directory, you can run:
+1. Salin `.env.example` menjadi `.env`, lalu isi nilainya.
+2. `pnpm install`
+3. `pnpm run db:migrate`
+4. `pnpm run dev`
 
-### `npm run dev`
+## Tes
 
-To start the app in dev mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in the browser.
+Tes memakai database terpisah yang datanya hanya di memori:
 
-### `npm start`
-
-For production mode
-
-### `npm run test`
-
-Run the test cases.
-
-## Learn More
-
-To learn Fastify, check out the [Fastify documentation](https://fastify.dev/docs/latest/).
+```bash
+docker compose --profile test up -d postgres-test   # dari root repo
+pnpm test
+pnpm run typecheck
+```
