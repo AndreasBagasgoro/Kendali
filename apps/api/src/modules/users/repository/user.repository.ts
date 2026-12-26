@@ -1,4 +1,4 @@
-import { db } from '../../../core/database/client';
+import { db, type DbExecutor } from '../../../core/database/client';
 import { usersTable } from '../schema/users.schema';
 import { eq } from 'drizzle-orm';
 
@@ -12,8 +12,8 @@ export async function findUserById(userId: string) {
   return user ?? null;
 }
 
-export async function createUser(data: { email: string; name: string }) {
-  const [user] = await db.insert(usersTable).values({
+export async function createUser(data: { email: string; name: string }, executor: DbExecutor = db) {
+  const [user] = await executor.insert(usersTable).values({
     email: data.email,
     name: data.name,
     avatarUrl: '',

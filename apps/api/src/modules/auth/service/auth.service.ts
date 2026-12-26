@@ -5,6 +5,8 @@ import * as repo from '../repository/auth.repository';
 import * as usersModule from '../../users';
 import { getConfig } from '../../../core/config';
 import { eventBus } from '../../../core/events/event-bus';
+import { db } from '../../../core/database/client';
+import { isUniqueViolation } from '../../../core/database/errors';
 import { AppError } from '../../../core/errors/app-error';
 
 const JWT_SECRET = getConfig().jwtSecret;
@@ -35,25 +37,34 @@ export async function register(data: { email: string; name: string; password: st
     throw new AppError(409, 'EMAIL_TAKEN', 'Email sudah terdaftar');
   }
 
-  const user = await usersModule.createNewUser({ email: data.email, name: data.name });
   const passwordHash = await argon2.hash(data.password);
-
-  await repo.createAuthIdentity({
-    userId: user.userId,
-    provider: 'password',
-    passwordHash,
-    emailAtProvider: data.email,
-  });
-
-  const accessToken = generateAccessToken(user.userId);
   const rawRefreshToken = generateRefreshToken();
   const expiresAt = new Date(Date.now() + REFRESH_TOKEN_EXPIRY_DAYS * 24 * 60 * 60 * 1000);
 
-  await repo.createRefreshToken({
-    userId: user.userId,
-    tokenHash: hashToken(rawRefreshToken),
-    expiresAt,
-  });
+  // Satu transaksi: bila salah satu langkah gagal, tidak ada data yang tersisa.
+  const user = await db
+    .transaction(async (tx) => {
+      const newUser = await usersModule.createNewUser({ email: data.email, name: data.name }, tx);
+      await repo.createAuthIdentity({
+        userId: newUser.userId,
+        provider: 'password',
+        passwordHash,
+        emailAtProvider: data.email,
+      }, tx);
+      await repo.createRefreshToken({
+        userId: newUser.userId,
+        tokenHash: hashToken(rawRefreshToken),
+        expiresAt,
+      }, tx);
+      return newUser;
+    })
+    .catch((error: unknown) => {
+      // Pendaftaran lain dengan email yang sama selesai lebih dulu.
+      if (isUniqueViolation(error)) {
+        throw new AppError(409, 'EMAIL_TAKEN', 'Email sudah terdaftar');
+      }
+      throw error;
+    });
 
   eventBus.emit('user.registered', {
     userId: user.userId,
@@ -61,7 +72,7 @@ export async function register(data: { email: string; name: string; password: st
     name: user.name,
   });
 
-  return { user, accessToken, refreshToken: rawRefreshToken };
+  return { user, accessToken: generateAccessToken(user.userId), refreshToken: rawRefreshToken };
 }
 
 // ── Login ──
@@ -264,38 +275,24 @@ export async function googleCallbackHandler(googleTokenResponse: any, ipAddress?
   return { user, accessToken, refreshToken: refreshTokenString };
 }
 
-export async function linkPasswordProvider(userId: string, password: string) {
+export async function linkPasswordProvider(userId: string, password: string): Promise<void> {
   const user = await usersModule.getUserById(userId);
-  
   if (!user) {
-    throw new AppError(400, 'EMAIL_UNVERIFIED', 'Akun belum terdaftar');
-  }
-
-  const userIdentities = await usersModule.getUserIdentities(userId);
-  const hashPassword = userIdentities.some((provider) => provider === 'password');
-
-  if (hashPassword) {
-    throw new AppError(400, 'ALREADY_LINKED', 'Akun sudah terhubung dengan password' );
+    throw new AppError(404, 'USER_NOT_FOUND', 'User tidak ditemukan');
   }
 
   const passwordHash = await argon2.hash(password);
-  await repo.createAuthIdentity({
-    userId: user.userId,
-    provider: 'password',
-    passwordHash,
-    emailAtProvider: user.email,
-  });
-
-  eventBus.emit('user.registered', {
-    userId: user.userId,
-    email: user.email,
-    name: user.name,
-  });
-
-  return {
-    user,
-    accessToken: generateAccessToken(userId),
-    refreshToken: generateRefreshToken(),
+  try {
+    await repo.createAuthIdentity({
+      userId,
+      provider: 'password',
+      passwordHash,
+      emailAtProvider: user.email,
+    });
+  } catch (error) {
+    if (isUniqueViolation(error)) {
+      throw new AppError(400, 'ALREADY_LINKED', 'Akun sudah terhubung dengan password');
+    }
+    throw error;
   }
 }
-  

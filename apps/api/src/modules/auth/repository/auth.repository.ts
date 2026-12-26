@@ -1,4 +1,4 @@
-import { db } from '../../../core/database/client';
+import { db, type DbExecutor } from '../../../core/database/client';
 import { AuthTable } from '../schema/auth.schema';
 import { RefreshTokensTable } from '../schema/refresh_tokens.schema';
 import { eq, and, isNull } from 'drizzle-orm';
@@ -32,8 +32,8 @@ export async function createAuthIdentity(data: {
   providerUserId?: string;
   passwordHash?: string;
   emailAtProvider?: string;
-}) {
-  const [auth] = await db.insert(AuthTable).values(data).returning();
+}, executor: DbExecutor = db) {
+  const [auth] = await executor.insert(AuthTable).values(data).returning();
   return auth;
 }
 
@@ -51,8 +51,8 @@ export async function createRefreshToken(data: {
   expiresAt: Date;
   userAgent?: string;
   ipAddress?: string;
-}) {
-  const [token] = await db.insert(RefreshTokensTable).values(data).returning();
+}, executor: DbExecutor = db) {
+  const [token] = await executor.insert(RefreshTokensTable).values(data).returning();
   return token;
 }
 
