@@ -5,6 +5,7 @@ import * as repo from '../repository/auth.repository';
 import * as usersModule from '../../users';
 import { getConfig } from '../../../core/config';
 import { eventBus } from '../../../core/events/event-bus';
+import { AppError } from '../../../core/errors/app-error';
 
 const JWT_SECRET = getConfig().jwtSecret;
 const ACCESS_TOKEN_EXPIRY = '15m';
@@ -31,7 +32,7 @@ export function verifyAccessToken(token: string): { sub: string } {
 export async function register(data: { email: string; name: string; password: string }) {
   const existing = await usersModule.getUserByEmail(data.email);
   if (existing) {
-    throw { statusCode: 409, code: 'EMAIL_TAKEN', message: 'Email sudah terdaftar' };
+    throw new AppError(409, 'EMAIL_TAKEN', 'Email sudah terdaftar');
   }
 
   const user = await usersModule.createNewUser({ email: data.email, name: data.name });
@@ -68,17 +69,17 @@ export async function register(data: { email: string; name: string; password: st
 export async function login(data: { email: string; password: string; userAgent?: string; ipAddress?: string }) {
   const user = await usersModule.getUserByEmail(data.email);
   if (!user) {
-    throw { statusCode: 401, code: 'INVALID_CREDENTIALS', message: 'Email atau password salah' };
+    throw new AppError(401, 'INVALID_CREDENTIALS', 'Email atau password salah');
   }
 
   const auth = await repo.findAuthByUserId(user.userId, 'password');
   if (!auth || !auth.passwordHash) {
-    throw { statusCode: 401, code: 'INVALID_CREDENTIALS', message: 'Email atau password salah' };
+    throw new AppError(401, 'INVALID_CREDENTIALS', 'Email atau password salah');
   }
 
   const valid = await argon2.verify(auth.passwordHash, data.password);
   if (!valid) {
-    throw { statusCode: 401, code: 'INVALID_CREDENTIALS', message: 'Email atau password salah' };
+    throw new AppError(401, 'INVALID_CREDENTIALS', 'Email atau password salah');
   }
 
   const accessToken = generateAccessToken(user.userId);
@@ -103,12 +104,12 @@ export async function refresh(rawRefreshToken: string) {
   const storedToken = await repo.findRefreshTokenByHash(tokenHash);
 
   if (!storedToken || storedToken.expiresAt < new Date()) {
-    throw { statusCode: 401, code: 'TOKEN_EXPIRED', message: 'Refresh token tidak valid atau sudah expired' };
+    throw new AppError(401, 'TOKEN_EXPIRED', 'Refresh token tidak valid atau sudah expired');
   }
 
   const user = await usersModule.getUserById(storedToken.userId);
   if (!user) {
-    throw { statusCode: 401, code: 'USER_NOT_FOUND', message: 'User tidak ditemukan' };
+    throw new AppError(401, 'USER_NOT_FOUND', 'User tidak ditemukan');
   }
 
   // Rotate: revoke token lama, buat baru
@@ -131,14 +132,14 @@ export async function refresh(rawRefreshToken: string) {
 
 export async function logout(rawRefreshToken: string) {
   if (!rawRefreshToken) {
-    throw { statusCode: 400, code: 'VALIDATION_ERROR', message: 'Refresh token wajib diisi' };
+    throw new AppError(400, 'VALIDATION_ERROR', 'Refresh token wajib diisi');
   }
 
   const tokenHash = hashToken(rawRefreshToken);
   const storedToken = await repo.findRefreshTokenByHash(tokenHash);
 
   if (!storedToken) {
-    throw { statusCode: 401, code: 'INVALID_TOKEN', message: 'Refresh token tidak valid atau sudah expired' };
+    throw new AppError(401, 'INVALID_TOKEN', 'Refresh token tidak valid atau sudah expired');
   }
 
   await repo.revokeRefreshToken(storedToken.refreshTokenId);
@@ -147,6 +148,7 @@ export async function logout(rawRefreshToken: string) {
 export async function logoutAll(rawRefreshToken: string) {
   if (!rawRefreshToken) {
     throw { statusCode: 400, code: 'VALIDATION_ERROR', message: 'Refresh token wajib diisi' };
+    throw new AppError(400, 'VALIDATION_ERROR', 'Refresh token wajib diisi');
   }
 
   const tokenHash = hashToken(rawRefreshToken);
@@ -154,6 +156,7 @@ export async function logoutAll(rawRefreshToken: string) {
 
   if (!storedToken) {
     throw { statusCode: 401, code: 'INVALID_TOKEN', message: 'Refresh token tidak valid atau sudah expired' };
+    throw new AppError(401, 'INVALID_TOKEN', 'Refresh token tidak valid atau sudah expired');
   }
 
   await repo.revokeAllUserTokens(storedToken.userId);
@@ -165,6 +168,7 @@ export async function getProfile(userId: string) {
   const user = await usersModule.getUserById(userId);
   if (!user) {
     throw { statusCode: 404, code: 'USER_NOT_FOUND', message: 'User tidak ditemukan' };
+    throw new AppError(404, 'USER_NOT_FOUND', 'User tidak ditemukan');
   }
   return user;
 }
@@ -178,12 +182,12 @@ export async function getUserProviders(userId: string) {
 export async function changePassword(userId: string, oldPassword: string, newPassword: string) {
   const auth = await repo.findAuthByUserId(userId, 'password');
   if (!auth || !auth.passwordHash) {
-    throw { statusCode: 400, code: 'NO_PASSWORD', message: 'Akun tidak menggunakan login password' };
+    throw new AppError(400, 'NO_PASSWORD', 'Akun tidak menggunakan login password');
   }
 
   const valid = await argon2.verify(auth.passwordHash, oldPassword);
   if (!valid) {
-    throw { statusCode: 401, code: 'WRONG_PASSWORD', message: 'Password lama salah' };
+    throw new AppError(401, 'WRONG_PASSWORD', 'Password lama salah');
   }
 
   const newHash = await argon2.hash(newPassword);
@@ -202,7 +206,7 @@ export async function googleCallbackHandler(googleTokenResponse: any, ipAddress?
   });
   
   if (!response.ok) {
-    throw { statusCode: 401, code: 'OAUTH_FAILED', message: 'Gagal mengambil data dari Google' };
+    throw new AppError(401, 'OAUTH_FAILED', 'Gagal mengambil data dari Google');
   }
   
   const googleUser = (await response.json()) as any;
@@ -223,7 +227,7 @@ export async function googleCallbackHandler(googleTokenResponse: any, ipAddress?
     
     if (existingUser) {
       if (!isEmailVerified) {
-        throw { statusCode: 400, code: 'EMAIL_UNVERIFIED', message: 'Email Google belum terverifikasi, silakan login manual dan tautkan akun.' };
+        throw new AppError(400, 'EMAIL_UNVERIFIED', 'Email Google belum terverifikasi, silakan login manual dan tautkan akun.');
       }
       // Auto-link: Email ada dan terverifikasi -> tambahkan Google ke user yang sama
       userId = existingUser.userId;
@@ -251,7 +255,7 @@ export async function googleCallbackHandler(googleTokenResponse: any, ipAddress?
 
   // 5. Generate Token Lokal
   const user = await usersModule.getUserById(userId);
-  if (!user) throw { statusCode: 500, code: 'USER_NOT_FOUND', message: 'Gagal mendapatkan data user setelah login' };
+  if (!user) throw new AppError(500, 'USER_NOT_FOUND', 'Gagal mendapatkan data user setelah login' );
 
   const accessToken = generateAccessToken(userId);
   const refreshTokenString = crypto.randomBytes(40).toString('hex');
@@ -267,14 +271,14 @@ export async function linkPasswordProvider(userId: string, password: string) {
   const user = await usersModule.getUserById(userId);
   
   if (!user) {
-    throw { statusCode: 400, code: 'EMAIL_UNVERIFIED', message: "Akun belum terdaftar"};
+    throw new AppError(400, 'EMAIL_UNVERIFIED', 'Akun belum terdaftar');
   }
 
   const userIdentities = await usersModule.getUserIdentities(userId);
   const hashPassword = userIdentities.some((provider) => provider === 'password');
 
   if (hashPassword) {
-    throw { statusCode: 400, code: 'ALREADY_LINKED', message: 'Akun sudah terhubung dengan password' };
+    throw new AppError(400, 'ALREADY_LINKED', 'Akun sudah terhubung dengan password' );
   }
 
   const passwordHash = await argon2.hash(password);

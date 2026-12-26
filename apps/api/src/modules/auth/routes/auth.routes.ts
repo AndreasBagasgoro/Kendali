@@ -1,100 +1,57 @@
-import { type FastifyPluginAsync } from 'fastify';
+import type { FastifyPluginAsync } from 'fastify';
+import { loginSchema, refreshTokenSchema, registerSchema } from '@kendali/shared-schema';
+import { parseBody } from '../../../core/validation/parse-body';
 import * as authService from '../service/auth.service';
 
 const authRoutes: FastifyPluginAsync = async (fastify): Promise<void> => {
-
-  // POST /register
   fastify.post('/register', async (request, reply) => {
-    const { email, name, password } = request.body as { email: string; name: string; password: string };
+    const input = parseBody(registerSchema, request.body);
+    const { user, accessToken, refreshToken } = await authService.register(input);
 
-    if (!email || !password || !name) {
-      return reply.status(400).send({ success: false, error: { code: 'VALIDATION_ERROR', message: 'Email, name, dan password wajib diisi' } });
-    }
-    if (password.length < 8) {
-      return reply.status(400).send({ success: false, error: { code: 'VALIDATION_ERROR', message: 'Password minimal 8 karakter' } });
-    }
-
-    try {
-      const result = await authService.register({ email, name, password });
-      return reply.status(201).send({
-        success: true,
-        data: {
-          user: { userId: result.user.userId, email: result.user.email, name: result.user.name },
-          accessToken: result.accessToken,
-          refreshToken: result.refreshToken,
-        },
-      });
-    } catch (err: any) {
-      return reply.status(err.statusCode || 500).send({ success: false, error: { code: err.code, message: err.message } });
-    }
+    return reply.code(201).send({
+      success: true,
+      data: {
+        user: { userId: user.userId, email: user.email, name: user.name },
+        accessToken,
+        refreshToken,
+      },
+    });
   });
 
-  // POST /login
-  fastify.post('/login', async (request, reply) => {
-    const { email, password } = request.body as { email: string; password: string };
+  fastify.post('/login', async (request) => {
+    const input = parseBody(loginSchema, request.body);
+    const { user, accessToken, refreshToken } = await authService.login({
+      ...input,
+      userAgent: request.headers['user-agent'],
+      ipAddress: request.ip,
+    });
 
-    if (!email || !password) {
-      return reply.status(400).send({ success: false, error: { code: 'VALIDATION_ERROR', message: 'Email dan password wajib diisi' } });
-    }
-
-    try {
-      const result = await authService.login({
-        email,
-        password,
-        userAgent: request.headers['user-agent'],
-        ipAddress: request.ip,
-      });
-      return reply.send({
-        success: true,
-        data: {
-          user: { userId: result.user.userId, email: result.user.email, name: result.user.name },
-          accessToken: result.accessToken,
-          refreshToken: result.refreshToken,
-        },
-      });
-    } catch (err: any) {
-      return reply.status(err.statusCode || 500).send({ success: false, error: { code: err.code, message: err.message } });
-    }
+    return {
+      success: true,
+      data: {
+        user: { userId: user.userId, email: user.email, name: user.name },
+        accessToken,
+        refreshToken,
+      },
+    };
   });
 
-  // POST /refresh
-  fastify.post('/refresh', async (request, reply) => {
-    const { refreshToken } = request.body as { refreshToken: string };
-
-    if (!refreshToken) {
-      return reply.status(400).send({ success: false, error: { code: 'VALIDATION_ERROR', message: 'refreshToken wajib diisi' } });
-    }
-
-    try {
-      const result = await authService.refresh(refreshToken);
-      return reply.send({ success: true, data: result });
-    } catch (err: any) {
-      return reply.status(err.statusCode || 500).send({ success: false, error: { code: err.code, message: err.message } });
-    }
+  fastify.post('/refresh', async (request) => {
+    const { refreshToken } = parseBody(refreshTokenSchema, request.body);
+    return { success: true, data: await authService.refresh(refreshToken) };
   });
 
-  // POST /logout
-  fastify.post('/logout', async (request, reply) => {
-    try {
-      const { refreshToken } = request.body as { refreshToken: string };
-      await authService.logout(refreshToken);
-      return reply.send({ success: true, message: 'Logout berhasil' });
-    } catch (err: any) {
-      return reply.status(err.statusCode || 500).send({ success: false, error: { code: err.code, message: err.message } });
-    }
+  fastify.post('/logout', async (request) => {
+    const { refreshToken } = parseBody(refreshTokenSchema, request.body);
+    await authService.logout(refreshToken);
+    return { success: true, data: { message: 'Logout berhasil' } };
   });
 
-  // POST /logout-all
-  fastify.post('/logout-all', async (request, reply) => {
-    try {
-      const { refreshToken } = request.body as { refreshToken: string };
-      await authService.logoutAll(refreshToken);
-      return reply.send({ success: true, message: 'Berhasil logout dari semua device' });
-    } catch (err: any) {
-      return reply.status(err.statusCode || 500).send({ success: false, error: { code: err.code, message: err.message } });
-    }
+  fastify.post('/logout-all', async (request) => {
+    const { refreshToken } = parseBody(refreshTokenSchema, request.body);
+    await authService.logoutAll(refreshToken);
+    return { success: true, data: { message: 'Berhasil logout dari semua perangkat' } };
   });
-
 };
 
 export default authRoutes;

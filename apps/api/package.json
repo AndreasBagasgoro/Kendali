@@ -25,7 +25,9 @@
     "drizzle-orm": "^1.0.0-rc.4",
     "fastify": "^5.0.0",
     "jsonwebtoken": "^9.0.3",
-    "pg": "^8.22.0"
+    "pg": "^8.22.0",
+    "@kendali/shared-schema": "workspace:*",
+    "zod": "^3.23.8"
   },
   "devDependencies": {
     "@types/jsonwebtoken": "^9.0.10",

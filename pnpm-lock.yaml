@@ -10,6 +10,9 @@ importers:
 
   apps/api:
     dependencies:
+      '@kendali/shared-schema':
+        specifier: workspace:*
+        version: link:../../packages/shared-schema
       argon2:
         specifier: ^0.45.1
         version: 0.45.1
@@ -28,6 +31,9 @@ importers:
       pg:
         specifier: ^8.22.0
         version: 8.23.0
+      zod:
+        specifier: ^3.23.8
+        version: 3.25.76
     devDependencies:
       '@types/jsonwebtoken':
         specifier: ^9.0.10
@@ -2904,9 +2910,9 @@ snapshots:
     dependencies:
       reusify: 1.1.0
 
-  fdir@6.5.0(picomatch@4.0.5):
+  fdir@6.5.0(picomatch@4.0.7):
     optionalDependencies:
-      picomatch: 4.0.5
+      picomatch: 4.0.7
 
   file-entry-cache@8.0.0:
     dependencies:
@@ -3393,8 +3399,8 @@ snapshots:
 
   tinyglobby@0.2.17:
     dependencies:
-      fdir: 6.5.0(picomatch@4.0.5)
-      picomatch: 4.0.5
+      fdir: 6.5.0(picomatch@4.0.7)
+      picomatch: 4.0.7
 
   toad-cache@3.7.4: {}
 
@@ -3468,7 +3474,7 @@ snapshots:
   vite@8.1.5(@types/node@24.13.3)(jiti@2.7.0):
     dependencies:
       lightningcss: 1.33.0
-      picomatch: 4.0.5
+      picomatch: 4.0.7
       postcss: 8.5.20
       rolldown: 1.1.5
       tinyglobby: 0.2.17
@@ -3480,7 +3486,7 @@ snapshots:
   vite@8.1.5(@types/node@25.9.5)(jiti@2.7.0):
     dependencies:
       lightningcss: 1.33.0
-      picomatch: 4.0.5
+      picomatch: 4.0.7
       postcss: 8.5.20
       rolldown: 1.1.5
       tinyglobby: 0.2.17

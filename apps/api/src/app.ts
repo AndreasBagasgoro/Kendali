@@ -4,6 +4,7 @@ import type { AppConfig } from './core/config';
 import { db } from './core/database/client';
 import authRoutes from './modules/auth/routes/auth.routes';
 import userRoutes from './modules/users/routes/user.routes';
+import { registerErrorHandler } from './core/errors/error-handler';
 
 const API_PREFIX = '/api/v1';
 
@@ -28,6 +29,7 @@ export async function buildApp(config: AppConfig): Promise<FastifyInstance> {
     routerOptions: { ignoreTrailingSlash: true },
   });
 
+  registerErrorHandler(app);
   app.setNotFoundHandler((request, reply) => {
     return reply.code(404).send({
       success: false,
