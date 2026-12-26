@@ -34,9 +34,6 @@ pnpm-debug.log*
 .env.*
 !.env.example
 
-# PRD
-# PRD.md
-PRD.md
 
 # OS/editor
 .DS_Store
@@ -47,3 +44,9 @@ Thumbs.db
 # Docker volumes & database data (jangan commit data runtime!)
 data/
 init/postgres/*.sql
+
+# PRD lama (arsip lokal, digantikan docs/PRD.md)
+apps/api/PRD.md
+
+# Agent scratch
+.superpowers/
