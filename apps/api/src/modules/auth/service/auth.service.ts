@@ -147,7 +147,6 @@ export async function logout(rawRefreshToken: string) {
 
 export async function logoutAll(rawRefreshToken: string) {
   if (!rawRefreshToken) {
-    throw { statusCode: 400, code: 'VALIDATION_ERROR', message: 'Refresh token wajib diisi' };
     throw new AppError(400, 'VALIDATION_ERROR', 'Refresh token wajib diisi');
   }
 
@@ -155,7 +154,6 @@ export async function logoutAll(rawRefreshToken: string) {
   const storedToken = await repo.findRefreshTokenByHash(tokenHash);
 
   if (!storedToken) {
-    throw { statusCode: 401, code: 'INVALID_TOKEN', message: 'Refresh token tidak valid atau sudah expired' };
     throw new AppError(401, 'INVALID_TOKEN', 'Refresh token tidak valid atau sudah expired');
   }
 
@@ -167,7 +165,6 @@ export async function logoutAll(rawRefreshToken: string) {
 export async function getProfile(userId: string) {
   const user = await usersModule.getUserById(userId);
   if (!user) {
-    throw { statusCode: 404, code: 'USER_NOT_FOUND', message: 'User tidak ditemukan' };
     throw new AppError(404, 'USER_NOT_FOUND', 'User tidak ditemukan');
   }
   return user;

@@ -1,4 +1,5 @@
 import { pgTable, pgEnum } from 'drizzle-orm/pg-core';
+import { usersTable } from '../../users/schema/users.schema';
 
 export const notificationTypeEnum = pgEnum('notification_type', [
     'budget_warning',        // pengeluaran mendekati/melebihi limit budget
@@ -12,7 +13,7 @@ export const notificationTypeEnum = pgEnum('notification_type', [
 
 export const notificationsTable = pgTable('notifications', (t) => ({
     notificationId:    t.uuid('notification_id').primaryKey().defaultRandom(),
-    userId:            t.uuid('user_id').notNull(),
+    userId:            t.uuid('user_id').notNull().references(() => usersTable.userId, { onDelete: 'cascade' }),
     type:              notificationTypeEnum('type').notNull(),
     title:             t.varchar('title', { length: 150 }).notNull(),
     message:           t.text('message').notNull(),

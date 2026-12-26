@@ -8,6 +8,7 @@ export * from '../../modules/finance/schema/account.schema';
 export * from '../../modules/finance/schema/category.schema';
 export * from '../../modules/finance/schema/transaction.schema';
 export * from '../../modules/finance/schema/budget.schema';
+export * from '../../modules/finance/schema/recurring_transactions';
 
 // Goal
 export * from '../../modules/goal/schema/goal.schema'; 

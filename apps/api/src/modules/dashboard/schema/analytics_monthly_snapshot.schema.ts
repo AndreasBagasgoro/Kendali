@@ -1,8 +1,9 @@
-import { pgTable } from "drizzle-orm/pg-core";
+import { pgTable, uniqueIndex } from 'drizzle-orm/pg-core';
+import { usersTable } from '../../users/schema/users.schema';
 
 export const analyticMonthlySnapshotsTable = pgTable('analytic_monthly_snapshots', (t) => ({
-    monthlySnapshotId: t.uuid('monthly_snapshot_id').defaultRandom().notNull(),
-    userId: t.uuid('user_id').notNull(),
+    monthlySnapshotId: t.uuid('monthly_snapshot_id').primaryKey().defaultRandom(),
+    userId: t.uuid('user_id').notNull().references(() => usersTable.userId, { onDelete: 'cascade' }),
     periodMonth: t.text('period_month').notNull(), // 	format YYYY-MM, mis. 2026-07
     totalIncome: t.numeric('total_income').default('0').notNull(), 
     totalExpense: t.numeric('total_expense').default('0').notNull(),
@@ -15,4 +16,6 @@ export const analyticMonthlySnapshotsTable = pgTable('analytic_monthly_snapshots
     computedAt: t.timestamp('computed_at').defaultNow().notNull(),
     
 
-}));
+}), (table) => [
+    uniqueIndex('analytic_monthly_snapshots_unique').on(table.userId, table.periodMonth),
+]);

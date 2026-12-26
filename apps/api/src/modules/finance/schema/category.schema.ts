@@ -1,10 +1,11 @@
 import { pgTable, pgEnum } from 'drizzle-orm/pg-core';
+import { usersTable } from '../../users/schema/users.schema';
 
 export const categoryTypeEnum = pgEnum('category_type', ['income', 'expense']);
 
 export const categoriesTable = pgTable('categories', (t) => ({
     categoryId: t.uuid('category_id').primaryKey().defaultRandom(),
-    userId: t.uuid('user_id').notNull(),
+    userId: t.uuid('user_id').notNull().references(() => usersTable.userId, { onDelete: 'cascade' }),
     name: t.varchar('name', { length: 100 }).notNull(),
     type: categoryTypeEnum('type').notNull(),
     icon: t.varchar('icon', { length: 50 }),

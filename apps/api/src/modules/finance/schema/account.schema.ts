@@ -1,10 +1,11 @@
 import { pgTable, pgEnum } from 'drizzle-orm/pg-core';
+import { usersTable } from '../../users/schema/users.schema';
 
 export const accountTypeEnum = pgEnum('account_type', ['cash', 'bank', 'ewallet', 'other']);
 
 export const accountsTable = pgTable('accounts', (t) => ({
     accountId: t.uuid('account_id').primaryKey().defaultRandom(),
-    userId: t.uuid('user_id').notNull(),
+    userId: t.uuid('user_id').notNull().references(() => usersTable.userId, { onDelete: 'cascade' }),
     name: t.varchar('name', { length: 100 }).notNull(),
     type: accountTypeEnum('type').notNull(),
     initialBalance: t.numeric('initial_balance', { precision: 15, scale: 2 }).default('0').notNull(),
