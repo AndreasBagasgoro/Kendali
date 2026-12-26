@@ -1,5 +1,6 @@
 import { db, type DbExecutor } from '../../../core/database/client';
 import { AuthTable } from '../schema/auth.schema';
+import { usersTable } from '../../users/schema/users.schema';
 import { RefreshTokensTable } from '../schema/refresh_tokens.schema';
 import { eq, and, isNull } from 'drizzle-orm';
 
@@ -37,8 +38,8 @@ export async function createAuthIdentity(data: {
   return auth;
 }
 
-export async function updatePasswordHash(authId: string, passwordHash: string) {
-  await db.update(AuthTable)
+export async function updatePasswordHash(authId: string, passwordHash: string, executor: DbExecutor = db) {
+  await executor.update(AuthTable)
     .set({ passwordHash })
     .where(eq(AuthTable.authId, authId));
 }
@@ -56,27 +57,39 @@ export async function createRefreshToken(data: {
   return token;
 }
 
-export async function findRefreshTokenByHash(tokenHash: string) {
-  const [token] = await db.select().from(RefreshTokensTable)
-    .where(and(
-      eq(RefreshTokensTable.tokenHash, tokenHash),
-      isNull(RefreshTokensTable.revokedAt),
-    ))
+/** Mencari token apa pun statusnya, termasuk yang sudah dicabut. */
+export async function findRefreshTokenByHash(tokenHash: string, executor: DbExecutor = db) {
+  const [token] = await executor.select().from(RefreshTokensTable)
+    .where(eq(RefreshTokensTable.tokenHash, tokenHash))
     .limit(1);
   return token ?? null;
 }
 
-export async function revokeRefreshToken(refreshTokenId: string, replacedByTokenId?: string) {
-  await db.update(RefreshTokensTable)
-    .set({
-      revokedAt: new Date(),
-      replacedByTokenId: replacedByTokenId ?? null,
-    })
+export async function findRefreshTokenById(refreshTokenId: string, executor: DbExecutor = db) {
+  const [token] = await executor.select().from(RefreshTokensTable)
+    .where(eq(RefreshTokensTable.refreshTokenId, refreshTokenId))
+    .limit(1);
+  return token ?? null;
+}
+
+/**
+ * Mengunci pengguna selama transaksi berjalan, supaya perubahan sesinya
+ * terjadi bergantian. Tanpa ini, sesi baru bisa lolos dari pencabutan massal.
+ */
+export async function lockUserSessions(userId: string, tx: DbExecutor) {
+  await tx.select({ userId: usersTable.userId }).from(usersTable)
+    .where(eq(usersTable.userId, userId))
+    .for('update');
+}
+
+export async function revokeRefreshToken(refreshTokenId: string, replacedByTokenId: string | null, executor: DbExecutor = db) {
+  await executor.update(RefreshTokensTable)
+    .set({ revokedAt: new Date(), replacedByTokenId })
     .where(eq(RefreshTokensTable.refreshTokenId, refreshTokenId));
 }
 
-export async function revokeAllUserTokens(userId: string) {
-  await db.update(RefreshTokensTable)
+export async function revokeAllUserTokens(userId: string, executor: DbExecutor = db) {
+  await executor.update(RefreshTokensTable)
     .set({ revokedAt: new Date() })
     .where(and(
       eq(RefreshTokensTable.userId, userId),

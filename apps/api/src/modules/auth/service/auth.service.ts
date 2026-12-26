@@ -5,13 +5,15 @@ import * as repo from '../repository/auth.repository';
 import * as usersModule from '../../users';
 import { getConfig } from '../../../core/config';
 import { eventBus } from '../../../core/events/event-bus';
-import { db } from '../../../core/database/client';
+import { db, type DbExecutor } from '../../../core/database/client';
 import { isUniqueViolation } from '../../../core/database/errors';
 import { AppError } from '../../../core/errors/app-error';
 
 const JWT_SECRET = getConfig().jwtSecret;
 const ACCESS_TOKEN_EXPIRY = '15m';
 const REFRESH_TOKEN_EXPIRY_DAYS = 7;
+/** Token yang baru diganti masih boleh dicoba lagi, karena responsnya bisa hilang di jaringan. */
+const ROTATION_RETRY_MS = 60_000;
 
 function hashToken(token: string): string {
   return crypto.createHash('sha256').update(token).digest('hex');
@@ -108,67 +110,98 @@ export async function login(data: { email: string; password: string; userAgent?:
   return { user, accessToken, refreshToken: rawRefreshToken };
 }
 
-// ── Refresh Token ──
+// ── Sesi ──
+
+type Session = NonNullable<Awaited<ReturnType<typeof repo.findRefreshTokenByHash>>>;
+type SessionLookup =
+  | { status: 'active'; session: Session }
+  | { status: 'invalid' }
+  | { status: 'reused' };
+
+/**
+ * Mencari sesi aktif milik sebuah refresh token.
+ * Token yang diganti kurang dari 60 detik lalu diikuti sampai penggantinya yang terbaru.
+ */
+async function findSession(tokenHash: string, tx: DbExecutor): Promise<SessionLookup> {
+  let token = await repo.findRefreshTokenByHash(tokenHash, tx);
+
+  if (token?.revokedAt && token.replacedByTokenId) {
+    const elapsed = Date.now() - token.revokedAt.getTime();
+    if (elapsed > ROTATION_RETRY_MS) return { status: 'reused' };
+  }
+  while (token?.revokedAt && token.replacedByTokenId) {
+    token = await repo.findRefreshTokenById(token.replacedByTokenId, tx);
+  }
+
+  if (!token || token.revokedAt || token.expiresAt < new Date()) return { status: 'invalid' };
+  return { status: 'active', session: token };
+}
+
+/** Menjalankan perubahan sesi secara bergantian untuk satu pengguna. */
+async function withSession<T>(
+  rawRefreshToken: string,
+  action: (lookup: SessionLookup, userId: string, tx: DbExecutor) => Promise<T>,
+): Promise<T | null> {
+  const tokenHash = hashToken(rawRefreshToken);
+  const known = await repo.findRefreshTokenByHash(tokenHash);
+  if (!known) return null;
+
+  return db.transaction(async (tx) => {
+    await repo.lockUserSessions(known.userId, tx);
+    return action(await findSession(tokenHash, tx), known.userId, tx);
+  });
+}
 
 export async function refresh(rawRefreshToken: string) {
-  const tokenHash = hashToken(rawRefreshToken);
-  const storedToken = await repo.findRefreshTokenByHash(tokenHash);
+  const result = await withSession(rawRefreshToken, async (lookup, userId, tx) => {
+    if (lookup.status === 'reused') {
+      // Token lama muncul lagi: kemungkinan dicuri, jadi semua sesi dicabut.
+      await repo.revokeAllUserTokens(userId, tx);
+      return null;
+    }
+    if (lookup.status === 'invalid') return null;
 
-  if (!storedToken || storedToken.expiresAt < new Date()) {
-    throw new AppError(401, 'TOKEN_EXPIRED', 'Refresh token tidak valid atau sudah expired');
-  }
+    const { session } = lookup;
+    const newRawRefreshToken = generateRefreshToken();
+    const newToken = await repo.createRefreshToken({
+      userId,
+      tokenHash: hashToken(newRawRefreshToken),
+      expiresAt: new Date(Date.now() + REFRESH_TOKEN_EXPIRY_DAYS * 24 * 60 * 60 * 1000),
+      userAgent: session.userAgent ?? undefined,
+      ipAddress: session.ipAddress ?? undefined,
+    }, tx);
+    await repo.revokeRefreshToken(session.refreshTokenId, newToken.refreshTokenId, tx);
 
-  const user = await usersModule.getUserById(storedToken.userId);
-  if (!user) {
-    throw new AppError(401, 'USER_NOT_FOUND', 'User tidak ditemukan');
-  }
-
-  // Rotate: revoke token lama, buat baru
-  const newRawRefreshToken = generateRefreshToken();
-  const expiresAt = new Date(Date.now() + REFRESH_TOKEN_EXPIRY_DAYS * 24 * 60 * 60 * 1000);
-
-  const newToken = await repo.createRefreshToken({
-    userId: user.userId,
-    tokenHash: hashToken(newRawRefreshToken),
-    expiresAt,
+    return { accessToken: generateAccessToken(userId), refreshToken: newRawRefreshToken };
   });
 
-  await repo.revokeRefreshToken(storedToken.refreshTokenId, newToken.refreshTokenId);
-
-  const accessToken = generateAccessToken(user.userId);
-  return { accessToken, refreshToken: newRawRefreshToken };
+  // Dilempar di luar transaksi supaya pencabutan sesi di atas tidak ikut batal.
+  if (!result) {
+    throw new AppError(401, 'TOKEN_EXPIRED', 'Refresh token tidak valid atau sudah expired');
+  }
+  return result;
 }
 
-// ── Logout ──
-
-export async function logout(rawRefreshToken: string) {
-  if (!rawRefreshToken) {
-    throw new AppError(400, 'VALIDATION_ERROR', 'Refresh token wajib diisi');
-  }
-
-  const tokenHash = hashToken(rawRefreshToken);
-  const storedToken = await repo.findRefreshTokenByHash(tokenHash);
-
-  if (!storedToken) {
+export async function logout(rawRefreshToken: string): Promise<void> {
+  const done = await withSession(rawRefreshToken, async (lookup, _userId, tx) => {
+    if (lookup.status !== 'active') return false;
+    await repo.revokeRefreshToken(lookup.session.refreshTokenId, null, tx);
+    return true;
+  });
+  if (!done) {
     throw new AppError(401, 'INVALID_TOKEN', 'Refresh token tidak valid atau sudah expired');
   }
-
-  await repo.revokeRefreshToken(storedToken.refreshTokenId);
 }
 
-export async function logoutAll(rawRefreshToken: string) {
-  if (!rawRefreshToken) {
-    throw new AppError(400, 'VALIDATION_ERROR', 'Refresh token wajib diisi');
-  }
-
-  const tokenHash = hashToken(rawRefreshToken);
-  const storedToken = await repo.findRefreshTokenByHash(tokenHash);
-
-  if (!storedToken) {
+export async function logoutAll(rawRefreshToken: string): Promise<void> {
+  const done = await withSession(rawRefreshToken, async (lookup, userId, tx) => {
+    if (lookup.status !== 'active') return false;
+    await repo.revokeAllUserTokens(userId, tx);
+    return true;
+  });
+  if (!done) {
     throw new AppError(401, 'INVALID_TOKEN', 'Refresh token tidak valid atau sudah expired');
   }
-
-  await repo.revokeAllUserTokens(storedToken.userId);
 }
 
 // ── Get Profile ──
@@ -199,10 +232,11 @@ export async function changePassword(userId: string, oldPassword: string, newPas
   }
 
   const newHash = await argon2.hash(newPassword);
-  await repo.updatePasswordHash(auth.authId, newHash);
-
-  // Revoke semua refresh token setelah ganti password
-  await repo.revokeAllUserTokens(userId);
+  await db.transaction(async (tx) => {
+    await repo.lockUserSessions(userId, tx);
+    await repo.updatePasswordHash(auth.authId, newHash, tx);
+    await repo.revokeAllUserTokens(userId, tx);
+  });
 }
 
 // ── Google OAuth Callback Handler ──
