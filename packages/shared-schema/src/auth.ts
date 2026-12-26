@@ -34,6 +34,15 @@ export const refreshTokenSchema = z.object(
   bodyError,
 );
 
+export const googleTokenSchema = z.object(
+  { idToken: text("Token Google").min(1, "Token Google wajib diisi") },
+  bodyError,
+);
+
+export const identityProviderSchema = z.enum(["password", "google", "apple"], {
+  message: "Metode login tidak dikenal",
+});
+
 export const changePasswordSchema = z.object(
   {
     oldPassword: text('Password lama').min(1, 'Password lama wajib diisi'),

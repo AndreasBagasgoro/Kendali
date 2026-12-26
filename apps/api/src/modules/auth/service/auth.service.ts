@@ -2,6 +2,7 @@ import * as argon2 from 'argon2';
 import * as crypto from 'crypto';
 import jwt from 'jsonwebtoken'; 
 import * as repo from '../repository/auth.repository';
+import { verifyGoogleIdToken, type GoogleProfile } from './google-verifier';
 import * as usersModule from '../../users';
 import { getConfig } from '../../../core/config';
 import { eventBus } from '../../../core/events/event-bus';
@@ -239,74 +240,99 @@ export async function changePassword(userId: string, oldPassword: string, newPas
   });
 }
 
-// ── Google OAuth Callback Handler ──
-export async function googleCallbackHandler(googleTokenResponse: any, ipAddress?: string, userAgent?: string) {
-  const accessTokenString = googleTokenResponse.token?.access_token || googleTokenResponse.access_token;
+// ── Google ──
 
-  const response = await fetch('https://www.googleapis.com/oauth2/v2/userinfo', {
-    headers: { Authorization: `Bearer ${accessTokenString}` },
-  });
-  
-  if (!response.ok) {
-    throw new AppError(401, 'OAUTH_FAILED', 'Gagal mengambil data dari Google');
-  }
-  
-  const googleUser = (await response.json()) as any;
-  const providerUserId = googleUser.id;
-  const email = googleUser.email;
-  const isEmailVerified = googleUser.verified_email;
-  const name = googleUser.name;
+const googleTaken = () =>
+  new AppError(409, 'GOOGLE_ALREADY_LINKED', 'Akun ini atau akun Google tersebut sudah tertaut ke yang lain');
 
-  // 2. Cek apakah Auth Identity sudah ada
-  let authIdentity = await repo.findAuthByProviderId('google', providerUserId);
-  let userId: string;
+function googleIdentity(userId: string, profile: GoogleProfile) {
+  return {
+    userId,
+    provider: 'google' as const,
+    providerUserId: profile.providerUserId,
+    emailAtProvider: profile.email,
+    isEmailVerifiedByProvider: profile.emailVerified,
+  };
+}
 
-  if (authIdentity) {
-    userId = authIdentity.userId;
-  } else {
-    // 3. Jika Identity Google belum ada, cek berdasarkan Email
-    const existingUser = await usersModule.getUserByEmail(email);
-    
-    if (existingUser) {
-      if (!isEmailVerified) {
-        throw new AppError(400, 'EMAIL_UNVERIFIED', 'Email Google belum terverifikasi, silakan login manual dan tautkan akun.');
-      }
-      // Auto-link: Email ada dan terverifikasi -> tambahkan Google ke user yang sama
-      userId = existingUser.userId;
-      await repo.createAuthIdentity({
-        userId,
-        provider: 'google',
-        providerUserId,
-        emailAtProvider: email,
-      });
-    } else {
-      // 4. Jika User belum ada sama sekali -> Buat User baru & Auth Identity Google
-      const newUser = await usersModule.createNewUser({ email, name, });
-      userId = newUser.userId;
-      await repo.createAuthIdentity({
-        userId,
-        provider: 'google',
-        providerUserId,
-        emailAtProvider: email,
-      });
+/** Mencari pemilik akun Google; bila belum ada, tautkan lewat email atau buat pengguna baru. */
+async function findOrCreateGoogleUser(profile: GoogleProfile) {
+  return db.transaction(async (tx) => {
+    const identity = await repo.findAuthByProviderId('google', profile.providerUserId, tx);
+    if (identity) return { userId: identity.userId, isNew: false };
 
-      // Emit event (hanya jika mendaftar sebagai user baru)
-      eventBus.emit('user.registered', { userId: newUser.userId, email: newUser.email, name: newUser.name});
+    if (!profile.emailVerified) {
+      throw new AppError(400, 'EMAIL_UNVERIFIED', 'Email Google belum terverifikasi');
     }
+
+    const existing = await usersModule.getUserByEmail(profile.email, tx);
+    const user = existing ?? (await usersModule.createNewUser(profile, tx));
+    await repo.createAuthIdentity(googleIdentity(user.userId, profile), tx);
+    return { userId: user.userId, isNew: !existing };
+  });
+}
+
+export async function loginWithGoogle(idToken: string, meta: { userAgent?: string; ipAddress?: string }) {
+  const profile = await verifyGoogleIdToken(idToken);
+
+  const { userId, isNew } = await findOrCreateGoogleUser(profile)
+    .catch((error: unknown) => {
+      // Login lain dengan akun Google yang sama selesai lebih dulu: pakai hasilnya.
+      if (isUniqueViolation(error)) return findOrCreateGoogleUser(profile);
+      throw error;
+    })
+    .catch((error: unknown) => {
+      // Email ini milik pengguna yang sudah tertaut ke akun Google lain.
+      throw isUniqueViolation(error) ? googleTaken() : error;
+    });
+
+  const user = await usersModule.getUserById(userId);
+  if (!user) {
+    throw new AppError(401, 'USER_NOT_FOUND', 'User tidak ditemukan');
   }
 
-  // 5. Generate Token Lokal
-  const user = await usersModule.getUserById(userId);
-  if (!user) throw new AppError(500, 'USER_NOT_FOUND', 'Gagal mendapatkan data user setelah login' );
+  const rawRefreshToken = generateRefreshToken();
+  await repo.createRefreshToken({
+    userId,
+    tokenHash: hashToken(rawRefreshToken),
+    expiresAt: new Date(Date.now() + REFRESH_TOKEN_EXPIRY_DAYS * 24 * 60 * 60 * 1000),
+    ...meta,
+  });
 
-  const accessToken = generateAccessToken(userId);
-  const refreshTokenString = crypto.randomBytes(40).toString('hex');
-  const tokenHash = hashToken(refreshTokenString);
-  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 hari
+  if (isNew) {
+    eventBus.emit('user.registered', { userId, email: user.email, name: user.name });
+  }
+  return { user, accessToken: generateAccessToken(userId), refreshToken: rawRefreshToken };
+}
 
-  await repo.createRefreshToken({ userId, tokenHash, expiresAt, ipAddress, userAgent });
+export async function linkGoogle(userId: string, idToken: string): Promise<void> {
+  const profile = await verifyGoogleIdToken(idToken);
+  try {
+    await repo.createAuthIdentity(googleIdentity(userId, profile));
+  } catch (error) {
+    if (!isUniqueViolation(error)) throw error;
+    const owner = await repo.findAuthByProviderId('google', profile.providerUserId);
+    if (owner && owner.userId !== userId) throw googleTaken();
+    throw new AppError(400, 'ALREADY_LINKED', 'Akun sudah terhubung dengan Google');
+  }
+}
 
-  return { user, accessToken, refreshToken: refreshTokenString };
+// ── Metode login ──
+
+export async function unlinkProvider(userId: string, provider: repo.AuthProvider): Promise<void> {
+  await db.transaction(async (tx) => {
+    // Dikunci supaya dua permintaan bersamaan tidak menghapus semua metode login.
+    await repo.lockUserSessions(userId, tx);
+    const providers = await repo.findAllProvidersByUserId(userId, tx);
+
+    if (!providers.includes(provider)) {
+      throw new AppError(404, 'IDENTITY_NOT_FOUND', 'Metode login ini tidak tertaut');
+    }
+    if (providers.length === 1) {
+      throw new AppError(400, 'CANNOT_REMOVE_LAST_IDENTITY', 'Metode login terakhir tidak bisa dilepas');
+    }
+    await repo.deleteAuthIdentity(userId, provider, tx);
+  });
 }
 
 export async function linkPasswordProvider(userId: string, password: string): Promise<void> {

@@ -5,6 +5,8 @@ import { RefreshTokensTable } from '../schema/refresh_tokens.schema';
 import { eq, and, isNull } from 'drizzle-orm';
 
 
+export type AuthProvider = (typeof AuthTable.$inferSelect)['provider'];
+
 // ── Auth Identity ──
 
 export async function findAuthByUserId(userId: string, provider: 'password' | 'google') {
@@ -14,15 +16,15 @@ export async function findAuthByUserId(userId: string, provider: 'password' | 'g
   return auth ?? null;
 }
 
-export async function findAuthByProviderId(provider: 'google', providerUserId: string) {
-  const [auth] = await db.select().from(AuthTable)
+export async function findAuthByProviderId(provider: 'google', providerUserId: string, executor: DbExecutor = db) {
+  const [auth] = await executor.select().from(AuthTable)
     .where(and(eq(AuthTable.provider, provider), eq(AuthTable.providerUserId, providerUserId)))
     .limit(1);
   return auth ?? null;
 }
 
-export async function findAllProvidersByUserId(userId: string) {
-  const auths = await db.select({ provider: AuthTable.provider }).from(AuthTable)
+export async function findAllProvidersByUserId(userId: string, executor: DbExecutor = db) {
+  const auths = await executor.select({ provider: AuthTable.provider }).from(AuthTable)
     .where(eq(AuthTable.userId, userId));
   return auths.map(a => a.provider);
 }
@@ -33,9 +35,15 @@ export async function createAuthIdentity(data: {
   providerUserId?: string;
   passwordHash?: string;
   emailAtProvider?: string;
+  isEmailVerifiedByProvider?: boolean;
 }, executor: DbExecutor = db) {
   const [auth] = await executor.insert(AuthTable).values(data).returning();
   return auth;
+}
+
+export async function deleteAuthIdentity(userId: string, provider: AuthProvider, executor: DbExecutor = db) {
+  await executor.delete(AuthTable)
+    .where(and(eq(AuthTable.userId, userId), eq(AuthTable.provider, provider)));
 }
 
 export async function updatePasswordHash(authId: string, passwordHash: string, executor: DbExecutor = db) {

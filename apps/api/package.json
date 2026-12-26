@@ -20,13 +20,14 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
+    "@kendali/shared-schema": "workspace:*",
     "argon2": "^0.45.1",
     "dotenv": "^17.4.2",
     "drizzle-orm": "^1.0.0-rc.4",
     "fastify": "^5.0.0",
+    "google-auth-library": "^11.4.1",
     "jsonwebtoken": "^9.0.3",
     "pg": "^8.22.0",
-    "@kendali/shared-schema": "workspace:*",
     "zod": "^3.23.8"
   },
   "devDependencies": {

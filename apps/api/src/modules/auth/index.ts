@@ -1,1 +1,9 @@
-export { verifyAccessToken, changePassword, getUserProviders, googleCallbackHandler, linkPasswordProvider } from './service/auth.service';
+export {
+  verifyAccessToken,
+  changePassword,
+  getUserProviders,
+  linkGoogle,
+  linkPasswordProvider,
+  unlinkProvider,
+} from './service/auth.service';
+export type { AuthProvider } from './repository/auth.repository';

@@ -1,6 +1,8 @@
 import type { FastifyPluginAsync } from 'fastify';
 import {
   changePasswordSchema,
+  googleTokenSchema,
+  identityProviderSchema,
   linkPasswordSchema,
   updateProfileSchema,
 } from '@kendali/shared-schema';
@@ -53,6 +55,17 @@ const userRoutes: FastifyPluginAsync = async (fastify): Promise<void> => {
     return { success: true, data: { message: 'Akun berhasil terhubung dengan password' } };
   });
 
+  fastify.post('/me/identities/google', async (request) => {
+    const { idToken } = parseBody(googleTokenSchema, request.body);
+    await userService.linkGoogleProvider(request.user!.userId, idToken);
+    return { success: true, data: { message: 'Akun berhasil terhubung dengan Google' } };
+  });
+
+  fastify.delete<{ Params: { provider: string } }>('/me/identities/:provider', async (request) => {
+    const provider = parseBody(identityProviderSchema, request.params.provider);
+    await userService.unlinkProvider(request.user!.userId, provider);
+    return { success: true, data: { message: 'Metode login berhasil dilepas' } };
+  });
 };
 
 export default userRoutes;

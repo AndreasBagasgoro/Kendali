@@ -1,5 +1,10 @@
 import type { FastifyPluginAsync } from 'fastify';
-import { loginSchema, refreshTokenSchema, registerSchema } from '@kendali/shared-schema';
+import {
+  googleTokenSchema,
+  loginSchema,
+  refreshTokenSchema,
+  registerSchema,
+} from '@kendali/shared-schema';
 import { AppError } from '../../../core/errors/app-error';
 import { createLoginLimiter } from '../../../core/middleware/rate-limit';
 import { parseBody } from '../../../core/validation/parse-body';
@@ -43,6 +48,23 @@ const authRoutes: FastifyPluginAsync = async (fastify): Promise<void> => {
       ipAddress: request.ip,
     });
     loginLimiter.reset(attemptKey);
+
+    return {
+      success: true,
+      data: {
+        user: { userId: user.userId, email: user.email, name: user.name },
+        accessToken,
+        refreshToken,
+      },
+    };
+  });
+
+  fastify.post('/oauth/google', async (request) => {
+    const { idToken } = parseBody(googleTokenSchema, request.body);
+    const { user, accessToken, refreshToken } = await authService.loginWithGoogle(idToken, {
+      userAgent: request.headers['user-agent'],
+      ipAddress: request.ip,
+    });
 
     return {
       success: true,
