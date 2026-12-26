@@ -32,10 +32,8 @@ services:
       - 5432
     ports:
       - "5432:5432"                        # Expose ke host untuk drizzle-kit / migrate
+    env_file:
+      - apps/api/.env
     volumes:
       - "./init/postgres:/docker-entrypoint-initdb.d"
       - "./data/postgres_data:/var/lib/postgresql"
-    environment:
-      POSTGRES_DB:       ${DB_DATABASE}
-      POSTGRES_USER:     ${DB_USERNAME}
-      POSTGRES_PASSWORD: ${DB_PASSWORD}

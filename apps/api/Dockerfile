@@ -12,7 +12,7 @@ FROM base AS deps
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/api/package.json apps/api/
 COPY packages/shared-schema/package.json packages/shared-schema/
-RUN pnpm --dir apps/api install --frozen-lockfile
+RUN pnpm --dir apps/api install --no-frozen-lockfile
 
 # ============================================================
 # Stage 3: Builder

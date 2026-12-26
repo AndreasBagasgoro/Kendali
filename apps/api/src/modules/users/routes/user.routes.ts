@@ -108,12 +108,39 @@ const userRoutes: FastifyPluginAsync = async (fastify): Promise<void> => {
     }
   });
    
-  fastify.post('/me/identitites/google', { preHandler: [requireAuth] }, async (request, reply) => {
+  fastify.post('/me/identities/google', { preHandler: [requireAuth] }, async (request, reply) => {
+    try{
+      const userId = request.user!.userId;
+      const provider = await userService.getUserIdentities(userId);
+      const existingProvider = provider.find((p) => p === 'google');
 
+      if(existingProvider) {
+        return reply.status(400).send({ success: false, error: { code: 'VALIDATION_ERROR', message: 'Akun sudah terhubung dengan google' } });
+      } else {
+        await userService.linkGoogleProvider(userId);
+        return reply.send({ success: true, data: { message: 'Akun berhasil terhubung dengan google' } });
+      }
+    } catch (error: any) {
+      return reply.status(error.statusCode || 500).send({ success: false, error: { code: error.code || 'INTERNAL_ERROR', message: error.message } });
+    }
   });
   
-  fastify.post('/me/identitites/password', { preHandler: [requireAuth] }, async (request, reply) => {
+  fastify.post('/me/identities/password', { preHandler: [requireAuth] }, async (request, reply) => {
+    try{
+      const userId = request.user!.userId;
+      const { password } = request.body as { password: string };
+      const provider = await userService.getUserIdentities(userId);
+      const existingProvider = provider.find((p) => p === 'password');
 
+      if(existingProvider) {
+        return reply.status(400).send({ success: false, error: { code: 'VALIDATION_ERROR', message: 'Akun sudah terhubung dengan passwo rd' } });
+      } else {
+        await userService.linkPasswordProvider(userId, password);
+        return reply.send({ success: true, data: { message: 'Akun berhasil terhubung dengan password' } });
+      }
+    } catch (error: any) {
+      return reply.status(error.statusCode || 500).send({ success: false, error: { code: error.code || 'INTERNAL_ERROR', message: error.message } });
+    }
   });
 
 

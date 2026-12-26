@@ -16,7 +16,9 @@ export async function createUser(data: { email: string; name: string }) {
   const [user] = await db.insert(usersTable).values({
     email: data.email,
     name: data.name,
-    avatarUrl: '', // Default value
+    avatarUrl: '',
+    timezone: 'Asia/Jakarta', // Default
+    currency: 'IDR',        // Default
   }).returning();
   return user;
 }

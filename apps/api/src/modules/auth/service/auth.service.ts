@@ -6,7 +6,7 @@ import * as usersModule from '../../users';
 import { eventBus } from '../../../core/events/event-bus';
 
 const JWT_SECRET = process.env.JWT_SECRET || 'dev-secret-change-me';
-const ACCESS_TOKEN_EXPIRY = '15m';
+const ACCESS_TOKEN_EXPIRY = '60m';
 const REFRESH_TOKEN_EXPIRY_DAYS = 7;
 
 function hashToken(token: string): string {
@@ -53,7 +53,6 @@ export async function register(data: { email: string; name: string; password: st
     expiresAt,
   });
 
-  // EMIT EVENT: User terdaftar, modul lain (Finance/Notif) bisa merespons di background!
   eventBus.emit('user.registered', {
     userId: user.userId,
     email: user.email,
@@ -262,3 +261,39 @@ export async function googleCallbackHandler(googleTokenResponse: any, ipAddress?
 
   return { user, accessToken, refreshToken: refreshTokenString };
 }
+
+export async function linkPasswordProvider(userId: string, password: string) {
+  const user = await usersModule.getUserById(userId);
+  
+  if (!user) {
+    throw { statusCode: 400, code: 'EMAIL_UNVERIFIED', message: "Akun belum terdaftar"};
+  }
+
+  const userIdentities = await usersModule.getUserIdentities(userId);
+  const hashPassword = userIdentities.some((provider) => provider === 'password');
+
+  if (hashPassword) {
+    throw { statusCode: 400, code: 'ALREADY_LINKED', message: 'Akun sudah terhubung dengan password' };
+  }
+
+  const passwordHash = await argon2.hash(password);
+  await repo.createAuthIdentity({
+    userId: user.userId,
+    provider: 'password',
+    passwordHash,
+    emailAtProvider: user.email,
+  });
+
+  eventBus.emit('user.registered', {
+    userId: user.userId,
+    email: user.email,
+    name: user.name,
+  });
+
+  return {
+    user,
+    accessToken: generateAccessToken(userId),
+    refreshToken: generateRefreshToken(),
+  }
+}
+  
