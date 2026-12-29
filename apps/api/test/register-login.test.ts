@@ -67,6 +67,18 @@ describe('pendaftaran', () => {
   });
 });
 
+describe('pesan kesalahan pendaftaran', () => {
+  it('menjelaskan batas panjang password dan email', async () => {
+    const messageFor = async (email: string, password: string) =>
+      (await post('/auth/register', { email, name: 'Budi', password })).json().error.message;
+
+    expect(await messageFor('budi@x.com', 'pendek')).toBe('Password minimal 8 karakter');
+    expect(await messageFor(`${'a'.repeat(250)}@x.com`, PASSWORD)).toBe(
+      'Email maksimal 255 karakter',
+    );
+  });
+});
+
 describe('pembatasan login', () => {
   it('memblokir percobaan ke-6, juga dengan password benar', async () => {
     await register();

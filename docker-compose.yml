@@ -14,11 +14,12 @@ services:
       NODE_ENV: production
       HOST: "0.0.0.0"
       PORT: "3000"
-      DATABASE_URL: ${DB_URL}              # Pakai hostname 'postgres' (Docker network)
+    # DB_URL berasal dari apps/api/.env: host "postgres" dan port 5432 (jaringan Docker)
+    command: ["sh", "-c", "DATABASE_URL=\"$$DB_URL\" exec node dist/server.js"]
     depends_on:
       - postgres
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://localhost:3000/api/v1/health"]
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/v1/health"]
       interval: 30s
       timeout: 5s
       retries: 3
@@ -31,7 +32,7 @@ services:
     expose:
       - 5432
     ports:
-      - "5432:5432"                        # Expose ke host untuk drizzle-kit / migrate
+      - "5433:5432"                        # Expose ke host untuk drizzle-kit / migrate
     env_file:
       - apps/api/.env
     volumes:
