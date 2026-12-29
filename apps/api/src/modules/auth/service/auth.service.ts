@@ -100,12 +100,20 @@ export async function login(data: { email: string; password: string; userAgent?:
   const rawRefreshToken = generateRefreshToken();
   const expiresAt = new Date(Date.now() + REFRESH_TOKEN_EXPIRY_DAYS * 24 * 60 * 60 * 1000);
 
-  await repo.createRefreshToken({
-    userId: user.userId,
-    tokenHash: hashToken(rawRefreshToken),
-    expiresAt,
-    userAgent: data.userAgent,
-    ipAddress: data.ipAddress,
+  await db.transaction(async (tx) => {
+    // Password bisa saja diganti setelah diperiksa di atas; sesi untuk password lama tidak dibuat.
+    await repo.lockUserSessions(user.userId, tx);
+    const current = await repo.findAuthByUserId(user.userId, 'password', tx);
+    if (current?.passwordHash !== auth.passwordHash) {
+      throw new AppError(401, 'INVALID_CREDENTIALS', 'Email atau password salah');
+    }
+    await repo.createRefreshToken({
+      userId: user.userId,
+      tokenHash: hashToken(rawRefreshToken),
+      expiresAt,
+      userAgent: data.userAgent,
+      ipAddress: data.ipAddress,
+    }, tx);
   });
 
   return { user, accessToken, refreshToken: rawRefreshToken };
