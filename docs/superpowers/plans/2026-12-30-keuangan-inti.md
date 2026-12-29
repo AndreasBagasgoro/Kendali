@@ -66,7 +66,7 @@ Kode error baru: `ACCOUNT_NOT_FOUND` 404, `ACCOUNT_ARCHIVED` 409, `CATEGORY_NOT_
 - [x] Tambahkan `CHECK (amount > 0)`, `CHECK (fee_amount >= 0)`, indeks unik di atas, dan indeks `transactions (user_id, tx_date desc, created_at desc, transaction_id desc)`, `(account_id)`, `(category_id)`. Jangan menyebut nilai enum baru di dalam migrasi yang sama; PostgreSQL menolaknya.
 - [x] Buat migrasi dengan `db:generate`. Tambahkan pengisian kategori bawaan (daftar di Task 4, beserta kunci ikonnya) untuk pengguna yang belum punya kategori.
 - [x] Jalankan tes lagi. Harapan: lulus.
-- [ ] **Berhenti:** minta izin menjalankan migrasi pada `kendali_db`.
+- [x] **Berhenti:** minta izin menjalankan migrasi pada `kendali_db`.
 
 ### Task 2: Skema bersama
 
@@ -80,8 +80,8 @@ Kode error baru: `ACCOUNT_NOT_FOUND` 404, `ACCOUNT_ARCHIVED` 409, `CATEGORY_NOT_
   - `transfer`: `accountId, toAccountId, amount, feeAmount?, txDate, note?`
 - `createTransactionSchema` = isi di atas + `clientRequestId` (uuid); `listTransactionsSchema`
 
-- [ ] Tulis tes: `"0"`, `"-5"`, `"1.234"`, `"1e5"`, `"12345678901234"`, `"2026-02-30"` ditolak; `"150000"` dan `"0.01"` diterima; akun asal dan tujuan yang sama ditolak; catatan lebih dari 500 karakter ditolak.
-- [ ] Jalankan, pastikan gagal; tulis skemanya; jalankan lagi, pastikan lulus.
+- [x] Tulis tes: `"0"`, `"-5"`, `"1.234"`, `"1e5"`, `"12345678901234"`, `"2026-02-30"` ditolak; `"150000"` dan `"0.01"` diterima; akun asal dan tujuan yang sama ditolak; catatan lebih dari 500 karakter ditolak.
+- [x] Jalankan, pastikan gagal; tulis skemanya; jalankan lagi, pastikan lulus.
 
 ### Task 3: Akun dan penyesuaian saldo
 
