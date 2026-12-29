@@ -1,7 +1,7 @@
 import '../global.css';
-import { RedHatDisplay_400Regular } from '@expo-google-fonts/red-hat-display/400Regular';
-import { RedHatDisplay_600SemiBold } from '@expo-google-fonts/red-hat-display/600SemiBold';
-import { RedHatDisplay_700Bold } from '@expo-google-fonts/red-hat-display/700Bold';
+import { PlusJakartaSans_400Regular } from '@expo-google-fonts/plus-jakarta-sans/400Regular';
+import { PlusJakartaSans_600SemiBold } from '@expo-google-fonts/plus-jakarta-sans/600SemiBold';
+import { PlusJakartaSans_700Bold } from '@expo-google-fonts/plus-jakarta-sans/700Bold';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
@@ -17,9 +17,9 @@ SplashScreen.preventAutoHideAsync();
 export default function RootLayout() {
   const status = useSession((session) => session.status);
   const [hasFonts, fontError] = useFonts({
-    RedHatDisplay_400Regular,
-    RedHatDisplay_600SemiBold,
-    RedHatDisplay_700Bold,
+    PlusJakartaSans_400Regular,
+    PlusJakartaSans_600SemiBold,
+    PlusJakartaSans_700Bold,
   });
   // Bila font gagal dimuat, aplikasi tetap terbuka dengan font bawaan ponsel.
   const isReady = status !== 'loading' && (hasFonts || fontError !== null);
