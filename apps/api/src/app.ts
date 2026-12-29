@@ -5,6 +5,7 @@ import { db } from './core/database/client';
 import authRoutes from './modules/auth/routes/auth.routes';
 import userRoutes from './modules/users/routes/user.routes';
 import { registerErrorHandler } from './core/errors/error-handler';
+import { registerDevCors } from './core/middleware/dev-cors';
 
 const API_PREFIX = '/api/v1';
 
@@ -30,6 +31,7 @@ export async function buildApp(config: AppConfig): Promise<FastifyInstance> {
   });
 
   registerErrorHandler(app);
+  if (!config.isProduction) registerDevCors(app);
   app.setNotFoundHandler((request, reply) => {
     return reply.code(404).send({
       success: false,
