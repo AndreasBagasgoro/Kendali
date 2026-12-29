@@ -9,8 +9,8 @@ export type AuthProvider = (typeof AuthTable.$inferSelect)['provider'];
 
 // ── Auth Identity ──
 
-export async function findAuthByUserId(userId: string, provider: 'password' | 'google') {
-  const [auth] = await db.select().from(AuthTable)
+export async function findAuthByUserId(userId: string, provider: 'password' | 'google', executor: DbExecutor = db) {
+  const [auth] = await executor.select().from(AuthTable)
     .where(and(eq(AuthTable.userId, userId), eq(AuthTable.provider, provider)))
     .limit(1);
   return auth ?? null;
