@@ -11,9 +11,9 @@ const text = (label: string) =>
         invalid_type_error: `${label} harus berupa teks`,
     })
 
-const email = text('Email').trim().toLowerCase().max(255, 'Email masksimal 255 karakter').email('Format email tidak valid');
+const email = text('Email').trim().toLowerCase().max(255, 'Email maksimal 255 karakter').email('Format email tidak valid');
 
-const newPassword = text('Password').min(8, 'Passwrod mminimal 8 karakter');
+const newPassword = text('Password').min(8, 'Password minimal 8 karakter');
 
 export const registerSchema = z.object(
   {

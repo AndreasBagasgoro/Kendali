@@ -39,9 +39,9 @@ test
 apps/*/test
 
 # ── Environment files (inject via Docker env vars / secrets) ──
-.env
-.env.*
-!.env.example
+**/.env
+**/.env.*
+!**/.env.example
 
 # ── OS & editor artifacts ──────────────────────────────────
 .DS_Store
@@ -76,6 +76,7 @@ bower_components
 .lock-wscript
 
 # ── Database files ─────────────────────────────────────────
+data
 *.sqlite
 *.sqlite3
 *.db
