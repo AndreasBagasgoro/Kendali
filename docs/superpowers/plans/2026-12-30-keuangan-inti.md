@@ -41,6 +41,7 @@
 | `GET /accounts` | | Semua akun, termasuk arsip |
 | `POST /accounts` | `name, type, initialBalance?` | 201, akun |
 | `PATCH /accounts/:id` | `name?, type?, isArchived?` | akun |
+| `DELETE /accounts/:id` | | pesan; hanya bila akun belum punya riwayat |
 | `POST /accounts/:id/adjust` | `actualBalance` | akun |
 | `GET /categories` | | Semua kategori |
 | `POST /categories` | `name, type, icon?, color?` | 201, kategori |
@@ -51,7 +52,7 @@
 | `GET`, `PUT`, `DELETE /transactions/:id` | | transaksi / pesan |
 | `GET /transactions/summary` | `from, to` | `{ income, expense, adjustment }` |
 
-Kode error baru: `ACCOUNT_NOT_FOUND` 404, `ACCOUNT_ARCHIVED` 409, `CATEGORY_NOT_FOUND` 404, `CATEGORY_EXISTS` 409, `CATEGORY_IN_USE` 409, `CATEGORY_TYPE_MISMATCH` 400, `SAME_ACCOUNT` 400, `TRANSACTION_NOT_FOUND` 404, `TYPE_LOCKED` 400, `DATE_IN_FUTURE` 400, `AMOUNT_TOO_LARGE` 400, `CURRENCY_LOCKED` 409.
+Kode error baru: `ACCOUNT_NOT_FOUND` 404, `ACCOUNT_ARCHIVED` 409, `ACCOUNT_IN_USE` 409, `CATEGORY_NOT_FOUND` 404, `CATEGORY_EXISTS` 409, `CATEGORY_IN_USE` 409, `CATEGORY_TYPE_MISMATCH` 400, `SAME_ACCOUNT` 400, `TRANSACTION_NOT_FOUND` 404, `TYPE_LOCKED` 400, `DATE_IN_FUTURE` 400, `AMOUNT_TOO_LARGE` 400, `CURRENCY_LOCKED` 409.
 
 ---
 
@@ -89,14 +90,14 @@ Kode error baru: `ACCOUNT_NOT_FOUND` 404, `ACCOUNT_ARCHIVED` 409, `CATEGORY_NOT_
 
 **Menghasilkan:** `lockAccounts(userId, accountIds, tx)`, `applyToBalance(accountId, delta, tx)`, `hasAccounts(userId)`.
 
-- [ ] Tulis tes:
+- [x] Tulis tes:
   - Akun baru dengan `initialBalance: "2500000"` mempunyai `currentBalance` `"2500000.00"` dan mata uang dari profil.
   - Saldo 100.000 disesuaikan ke 85.000 mencatat `adjustment_out` 15.000; ke 120.000 mencatat `adjustment_in`; ke nilai yang sama tidak mencatat apa pun.
   - Dua penyesuaian ke nilai yang sama secara bersamaan hanya membuat satu baris.
   - Akun arsip menolak penyesuaian dengan 409 dan bisa diaktifkan lagi.
   - Akun orang lain dibalas 404 di semua endpoint.
   - Mengganti mata uang profil setelah punya akun dibalas 409 `CURRENCY_LOCKED`.
-- [ ] Jalankan (gagal), implementasikan, jalankan lagi (lulus).
+- [x] Jalankan (gagal), implementasikan, jalankan lagi (lulus).
 
 ### Task 4: Kategori
 
@@ -173,7 +174,7 @@ Urutan: `tx_date`, `created_at`, `transaction_id`, semuanya terbaru dulu. `curso
 
 **Menghasilkan:** `formatMoney("150000.00")` → `Rp150.000`; `parseMoneyInput("150.000")` → `"150000"`; `todayDate(timezone)` → `YYYY-MM-DD`; `useAccounts`, `useCategories`, `useTransactions`; `refreshFinance()` untuk memuat ulang semua data uang.
 
-- [ ] Tulis tes: format nominal 13 angka tanpa pembulatan, nilai negatif, dan sen; pengguna tanpa akun melihat ajakan membuat akun; tambah, ubah, arsipkan, dan sesuaikan saldo; galat server tampil di formulir; keadaan tanpa internet.
+- [ ] Tulis tes: format nominal 13 angka tanpa pembulatan, nilai negatif, dan sen; pengguna tanpa akun melihat ajakan membuat akun; tambah, ubah, arsipkan, hapus (akun tanpa riwayat), dan sesuaikan saldo; galat server tampil di formulir; keadaan tanpa internet.
 - [ ] Jalankan (gagal), implementasikan, jalankan lagi (lulus). Tiga tab muat pada lebar 360.
 
 ### Task 10: Mobile — catat transaksi

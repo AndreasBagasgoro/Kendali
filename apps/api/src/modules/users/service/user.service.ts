@@ -1,6 +1,8 @@
-import type { DbExecutor } from '../../../core/database/client';
+import { db, type DbExecutor } from '../../../core/database/client';
+import { AppError } from '../../../core/errors/app-error';
 import * as userRepository from '../repository/user.repository';
 import * as authModule from '../../auth';
+import { hasAccounts } from '../../finance';
 
 export async function getUserByEmail(email: string, executor?: DbExecutor) {
   return userRepository.findUserByEmail(email, executor);
@@ -8,6 +10,12 @@ export async function getUserByEmail(email: string, executor?: DbExecutor) {
 
 export async function getUserById(userId: string) {
   return userRepository.findUserById(userId);
+}
+
+export async function lockUserProfile(userId: string, mode: 'share' | 'update', tx: DbExecutor) {
+  const user = await userRepository.lockUser(userId, mode, tx);
+  if (!user) throw new AppError(404, 'USER_NOT_FOUND', 'User tidak ditemukan');
+  return user;
 }
 
 export async function createNewUser(data: { email: string; name: string; avatarUrl?: string }, executor?: DbExecutor) {
@@ -19,7 +27,15 @@ export async function changeUserPassword(userId: string, oldPass: string, newPas
 }
 
 export async function updateUserProfile(userId: string, data:{name?: string, avatarUrl?: string , currency?: string, timezone?: string}) {
-  return userRepository.updateUserProfile(userId, data);
+  if (!data.currency) return userRepository.updateUserProfile(userId, data);
+
+  return db.transaction(async (tx) => {
+    const user = await userRepository.lockUser(userId, 'update', tx);
+    if (user && user.currency !== data.currency && (await hasAccounts(userId, tx))) {
+      throw new AppError(409, 'CURRENCY_LOCKED', 'Mata uang tidak bisa diganti setelah kamu punya akun');
+    }
+    return userRepository.updateUserProfile(userId, data, tx);
+  });
 }
 
 export async function getUserIdentities(userId: string) {

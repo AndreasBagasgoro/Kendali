@@ -164,7 +164,7 @@ sisa hari ini  = jatah hari ini − belanja hari ini
 
 | ID | Prioritas | Persyaratan | Kriteria penerimaan |
 |---|---|---|---|
-| AK-1 | P0 | Buat, ubah, dan arsipkan akun kas, bank, e-wallet, atau lainnya | Akun arsip tidak bisa dipilih untuk transaksi baru, tetapi riwayatnya tetap ada |
+| AK-1 | P0 | Buat, ubah, arsipkan, dan hapus akun kas, bank, e-wallet, atau lainnya | Akun arsip tidak bisa dipilih untuk transaksi baru, tetapi riwayatnya tetap ada; hanya akun tanpa riwayat yang bisa dihapus |
 | AK-2 | P0 | Sesuaikan saldo | Pengguna memasukkan saldo nyata; sistem mencatat selisihnya sebagai penyesuaian |
 | AK-3 | P0 | Kategori bawaan untuk pengguna baru, ditambah kategori sendiri | Kategori yang sudah dipakai hanya bisa dihapus setelah transaksinya dipindahkan |
 

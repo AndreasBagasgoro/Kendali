@@ -12,6 +12,12 @@ export async function findUserById(userId: string) {
   return user ?? null;
 }
 
+/** `share`: profil tidak boleh berubah. `update`: profil akan diubah. */
+export async function lockUser(userId: string, mode: 'share' | 'update', tx: DbExecutor) {
+  const [user] = await tx.select().from(usersTable).where(eq(usersTable.userId, userId)).for(mode);
+  return user ?? null;
+}
+
 export async function createUser(data: { email: string; name: string; avatarUrl?: string }, executor: DbExecutor = db) {
   const [user] = await executor.insert(usersTable).values({
     email: data.email,
@@ -23,7 +29,7 @@ export async function createUser(data: { email: string; name: string; avatarUrl?
   return user;
 }
 
-export async function updateUserProfile(userId: string, data: { name?: string, avatarUrl?: string , currency?: string, timezone?: string}) {
-    const [user] =await db.update(usersTable).set(data).where(eq(usersTable.userId, userId)).returning();
+export async function updateUserProfile(userId: string, data: { name?: string, avatarUrl?: string , currency?: string, timezone?: string}, executor: DbExecutor = db) {
+    const [user] = await executor.update(usersTable).set(data).where(eq(usersTable.userId, userId)).returning();
     return user;
 }
