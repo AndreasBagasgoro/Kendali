@@ -15,3 +15,11 @@ jest.mock('expo-secure-store', () => {
     deleteItemAsync: jest.fn(async (key: string) => void data.delete(key)),
   };
 });
+
+// Font tidak perlu dimuat untuk menguji layar.
+jest.mock('expo-font', () => ({
+  ...jest.requireActual('expo-font'),
+  useFonts: () => [true, null],
+}));
+
+jest.mock('../src/global.css', () => ({}));
