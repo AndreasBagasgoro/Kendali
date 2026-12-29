@@ -121,7 +121,7 @@ Bawaan pengeluaran: Makan & minum, Transportasi, Belanja, Tagihan, Kesehatan, Hi
 **Memakai:** `lockAccounts`, `applyToBalance`.
 **Menghasilkan:** `createTransaction`, `updateTransaction`, `deleteTransaction`; helper tes `expectBalancesMatch(userId)`, yang memastikan saldo = saldo awal + seluruh dampak transaksi.
 
-- [ ] Tulis tes (setiap tes diakhiri `expectBalancesMatch`):
+- [x] Tulis tes (setiap tes diakhiri `expectBalancesMatch`):
   - Catat, ubah nominal, ubah akun, dan hapus mengubah saldo dengan benar.
   - Kegagalan di tengah proses tidak mengubah saldo maupun transaksi.
   - 20 pengeluaran bersamaan semuanya mengurangi saldo.
@@ -130,7 +130,7 @@ Bawaan pengeluaran: Makan & minum, Transportasi, Belanja, Tagihan, Kesehatan, Hi
   - Tanggal besok ditolak menurut zona waktu pengguna: pukul 16.00 UTC, tanggal berikutnya diterima di Jayapura dan ditolak di Jakarta.
   - Saldo yang melebihi batas kolom dibalas 400 `AMOUNT_TOO_LARGE`.
   - Penyesuaian saldo bisa dihapus, tetapi tidak bisa diubah.
-- [ ] Jalankan (gagal), implementasikan, jalankan lagi (lulus).
+- [x] Jalankan (gagal), implementasikan, jalankan lagi (lulus).
 
 ### Task 6: Transfer
 

@@ -37,6 +37,20 @@ function rethrow(error: unknown): never {
   throw error;
 }
 
+/** Memastikan kategori milik pengguna, sejenis, dan tidak terhapus sampai transaksi database selesai. */
+export async function lockCategoryForUse(
+  userId: string,
+  categoryId: string,
+  type: repo.Category['type'],
+  tx: DbExecutor,
+): Promise<void> {
+  const [category] = await repo.lockCategories(userId, [categoryId], 'key share', tx);
+  if (!category) throw notFound();
+  if (category.type !== type) {
+    throw new AppError(400, 'CATEGORY_TYPE_MISMATCH', 'Kategori tidak sesuai dengan jenis transaksi');
+  }
+}
+
 /** Dipanggil di transaksi yang sama dengan pembuatan pengguna. */
 export async function createDefaultCategories(userId: string, tx: DbExecutor): Promise<void> {
   const rows = (['expense', 'income'] as const).flatMap((type) =>

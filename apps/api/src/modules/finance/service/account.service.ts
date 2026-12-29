@@ -88,6 +88,6 @@ export async function adjustBalance(userId: string, accountId: string, actualBal
       ],
       tx,
     );
-    return repo.applyToBalance(account.accountId, difference, tx);
+    return repo.applyToBalance(account.accountId, [difference], tx);
   });
 }

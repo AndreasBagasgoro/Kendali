@@ -73,11 +73,15 @@ export async function balanceDifference(accountId: string, actualBalance: string
   return row.difference;
 }
 
-/** Menambah saldo; `delta` negatif berarti mengurangi. Akunnya harus sudah dikunci. */
-export async function applyToBalance(accountId: string, delta: string, tx: DbExecutor): Promise<Account> {
+/**
+ * Menambahkan semua `deltas` ke saldo sekaligus; nilai negatif berarti mengurangi.
+ * Dijumlahkan oleh PostgreSQL supaya tidak dibulatkan. Akunnya harus sudah dikunci.
+ */
+export async function applyToBalance(accountId: string, deltas: string[], tx: DbExecutor): Promise<Account> {
+  const total = deltas.map((delta) => sql` + ${delta}::numeric`);
   const [account] = await tx
     .update(accountsTable)
-    .set({ currentBalance: sql`${accountsTable.currentBalance} + ${delta}::numeric` })
+    .set({ currentBalance: sql`${accountsTable.currentBalance}${sql.join(total)}` })
     .where(eq(accountsTable.accountId, accountId))
     .returning();
   return account;
