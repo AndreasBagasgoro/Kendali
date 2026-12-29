@@ -7,6 +7,8 @@ const variants = {
   google: { box: 'border border-white bg-white/80', text: 'text-ink', spinner: '#0F2544' },
   secondary: { box: 'border border-line bg-white/70', text: 'text-ink', spinner: '#0F2544' },
   danger: { box: 'bg-danger', text: 'text-white', spinner: '#FFFFFF' },
+  /** Tindakan berbahaya yang jarang dipakai, tanpa latar. */
+  quietDanger: { box: '', text: 'text-danger', spinner: '#A3191F' },
 };
 
 interface ButtonProps {

@@ -7,6 +7,8 @@ interface ConfirmSheetProps {
   title: string;
   message: string;
   confirmTitle: string;
+  /** `primary` untuk tindakan yang bisa dibatalkan lagi. */
+  tone?: 'danger' | 'primary';
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -34,7 +36,7 @@ export function ConfirmSheet(props: ConfirmSheetProps) {
             {props.title}
           </Text>
           <Text className="mb-2 font-regular text-body text-ink-soft">{props.message}</Text>
-          <Button variant="danger" title={props.confirmTitle} onPress={props.onConfirm} />
+          <Button variant={props.tone ?? 'danger'} title={props.confirmTitle} onPress={props.onConfirm} />
           <Button variant="secondary" title="Batal" onPress={props.onCancel} />
         </View>
       </View>

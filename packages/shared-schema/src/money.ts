@@ -2,10 +2,12 @@ import { z } from 'zod';
 
 /** Uang dikirim sebagai teks desimal, bukan angka, supaya tidak pernah dibulatkan. */
 const decimal = (label: string) =>
-  z.string({
-    required_error: `${label} wajib diisi`,
-    invalid_type_error: `${label} harus berupa teks`,
-  });
+  z
+    .string({
+      required_error: `${label} wajib diisi`,
+      invalid_type_error: `${label} harus berupa teks`,
+    })
+    .min(1, `${label} wajib diisi`);
 
 const unsigned = /^[0-9]{1,13}(\.[0-9]{1,2})?$/;
 const signed = /^-?[0-9]{1,13}(\.[0-9]{1,2})?$/;

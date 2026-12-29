@@ -78,6 +78,10 @@ describe('akun dan kategori', () => {
     expect(updateAccountSchema.parse({ isArchived: true })).toEqual({ isArchived: true });
   });
 
+  it('saldo yang dikosongkan dijelaskan sebagai wajib diisi', () => {
+    expect(message(adjustBalanceSchema, { actualBalance: '' })).toBe('Saldo wajib diisi');
+  });
+
   it('nama tidak boleh hanya spasi', () => {
     expect(message(createCategorySchema, { name: '  ', type: 'expense' })).toBe('Nama wajib diisi');
   });

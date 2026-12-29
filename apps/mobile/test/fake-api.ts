@@ -7,13 +7,16 @@ export const fail = (status: number, code: string, message = code): Reply => ({
   body: { success: false, error: { code, message } },
 });
 
-/** Mengganti fetch dengan server palsu dan mencatat setiap permintaan. */
+/**
+ * Mengganti fetch dengan server palsu dan mencatat setiap permintaan.
+ * Rute tanpa `?` berlaku untuk semua isi kuerinya.
+ */
 export function fakeApi(routes: Record<string, Handler>) {
   const calls: string[] = [];
   globalThis.fetch = jest.fn(async (url: string, init: RequestInit = {}) => {
     const route = `${init.method ?? 'GET'} ${url.replace('http://api.test/api/v1', '')}`;
     calls.push(route);
-    const handler = routes[route];
+    const handler = routes[route] ?? routes[route.split('?')[0]];
     if (!handler) throw new Error(`Rute palsu belum dibuat: ${route}`);
     const { status = 200, body } = await handler(
       init.body ? JSON.parse(init.body as string) : undefined,

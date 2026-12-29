@@ -6,6 +6,7 @@ import { Icon, type IconName } from './icons';
 
 const tabs: Record<string, { label: string; icon: IconName }> = {
   index: { label: 'Hari ini', icon: 'home' },
+  money: { label: 'Uang', icon: 'money' },
   settings: { label: 'Pengaturan', icon: 'settings' },
 };
 
@@ -42,7 +43,7 @@ export function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
               accessibilityLabel={tab.label}
               accessibilityState={{ selected: isActive }}
               onPress={onPress}
-              className="min-h-14 min-w-[119px] items-center justify-center gap-0.5 rounded-full px-3"
+              className="min-h-14 min-w-[74px] items-center justify-center gap-0.5 rounded-full px-2.5"
             >
               {isActive && <Gradient name="action" radius={999} />}
               <Icon name={tab.icon} color={isActive ? '#FFFFFF' : '#0F2544'} />

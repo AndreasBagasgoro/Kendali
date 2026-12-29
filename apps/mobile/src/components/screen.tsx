@@ -11,9 +11,11 @@ interface ScreenProps {
   /** Isi lembar terang. */
   children: ReactNode;
   hasTabBar?: boolean;
+  /** Untuk lembar yang isinya daftar: jarak antarbagian lebih rapat. */
+  isDense?: boolean;
 }
 
-export function Screen({ header, children, hasTabBar = false }: ScreenProps) {
+export function Screen({ header, children, hasTabBar = false, isDense = false }: ScreenProps) {
   const insets = useSafeAreaInsets();
   return (
     <View className="flex-1 bg-[#144777]">
@@ -30,7 +32,7 @@ export function Screen({ header, children, hasTabBar = false }: ScreenProps) {
             {header}
           </View>
           <View
-            className="flex-1 gap-4 overflow-hidden rounded-t-[36px] px-5 pt-8"
+            className={`flex-1 overflow-hidden rounded-t-[36px] px-5 ${isDense ? 'gap-2 pt-5' : 'gap-4 pt-8'}`}
             style={{ paddingBottom: insets.bottom + (hasTabBar ? 112 : 28) }}
           >
             <Gradient name="sheet" />
@@ -64,10 +66,10 @@ export function BackHeader({ title }: { title: string }) {
 }
 
 /** Panel tembus pandang di atas latar biru. */
-export function GlassPanel({ children }: { children: ReactNode }) {
+export function GlassPanel({ children, isCompact = false }: { children: ReactNode; isCompact?: boolean }) {
   return (
     <View
-      className="overflow-hidden rounded-[28px] border border-white/25 p-6"
+      className={`overflow-hidden rounded-[28px] border border-white/25 ${isCompact ? 'px-5 py-[18px]' : 'p-6'}`}
       style={{ boxShadow: '0 16px 32px -8px rgba(6,27,56,0.4)' }}
     >
       <Gradient name="glass" />

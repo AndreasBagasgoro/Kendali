@@ -6,7 +6,7 @@
 
 **Arsitektur:** Saldo disimpan di `accounts.current_balance` dan selalu diubah dalam transaksi database yang sama dengan barisnya di `transactions`, setelah akun dikunci. Semua perhitungan uang dilakukan oleh PostgreSQL (`numeric`), bukan JavaScript. Mobile hanya memformat teks dan memanggil API.
 
-**Teknologi:** Fastify 5, Drizzle, PostgreSQL 18, Zod 3, Vitest; Expo SDK 58, React Query, NativeWind, Jest. Tidak ada library baru.
+**Teknologi:** Fastify 5, Drizzle, PostgreSQL 18, Zod 3, Vitest; Expo SDK 58, React Query, NativeWind, Jest. Library baru hanya font Plus Jakarta Sans, pengganti Red Hat Display.
 
 **Spec:** `docs/PRD.md` bagian 5.1, 7.2, 7.3, 7.14, dan 8.
 
@@ -164,9 +164,9 @@ Urutan: `tx_date`, `created_at`, `transaction_id`, semuanya terbaru dulu. `curso
 
 **File:** `Kendali.figcraft`, bagian baru "Tahap 1", memakai komponen dan warna Kendali 3.
 
-- [ ] Rancang pada lebar 360: tab **Uang** (terisi dan kosong), Tambah akun, Detail akun, Sesuaikan saldo, Catat transaksi (pengeluaran dan transfer), Pilih tanggal, Riwayat dengan filter, Kategori, serta Hapus kategori dan pindahkan transaksinya.
-- [ ] Periksa area sentuh, kontras, teks terpotong, dan nominal panjang seperti Rp1.234.567.890.
-- [ ] **Berhenti:** minta persetujuan desain.
+- [x] Rancang pada lebar 360: tab **Uang** (terisi dan kosong), Tambah akun, Detail akun, Sesuaikan saldo, Catat transaksi (pengeluaran dan transfer), Pilih tanggal, Riwayat dengan filter, Kategori, serta Hapus kategori dan pindahkan transaksinya.
+- [x] Periksa area sentuh, kontras, teks terpotong, dan nominal panjang seperti Rp1.234.567.890.
+- [x] **Berhenti:** minta persetujuan desain.
 
 ### Task 9: Mobile — tab Uang dan akun
 
@@ -174,8 +174,8 @@ Urutan: `tx_date`, `created_at`, `transaction_id`, semuanya terbaru dulu. `curso
 
 **Menghasilkan:** `formatMoney("150000.00")` → `Rp150.000`; `parseMoneyInput("150.000")` → `"150000"`; `todayDate(timezone)` → `YYYY-MM-DD`; `useAccounts`, `useCategories`, `useTransactions`; `refreshFinance()` untuk memuat ulang semua data uang.
 
-- [ ] Tulis tes: format nominal 13 angka tanpa pembulatan, nilai negatif, dan sen; pengguna tanpa akun melihat ajakan membuat akun; tambah, ubah, arsipkan, hapus (akun tanpa riwayat), dan sesuaikan saldo; galat server tampil di formulir; keadaan tanpa internet.
-- [ ] Jalankan (gagal), implementasikan, jalankan lagi (lulus). Tiga tab muat pada lebar 360.
+- [x] Tulis tes: format nominal 13 angka tanpa pembulatan, nilai negatif, dan sen; pengguna tanpa akun melihat ajakan membuat akun; tambah, ubah, arsipkan, hapus (akun tanpa riwayat), dan sesuaikan saldo; galat server tampil di formulir; keadaan tanpa internet.
+- [x] Jalankan (gagal), implementasikan, jalankan lagi (lulus). Tiga tab muat pada lebar 360.
 
 ### Task 10: Mobile — catat transaksi
 

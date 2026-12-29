@@ -31,7 +31,9 @@ export function Row({ name, value, onPress, icon, tone = 'plain', isBusy = false
   const label = value ? `${name}, ${value}` : name;
   const content = (
     <>
-      <Text className={`font-strong text-body ${tone === 'danger' ? 'text-danger' : 'text-ink'}`}>
+      <Text
+        className={`font-strong text-body ${value === undefined ? 'flex-1' : 'max-w-[60%]'} ${tone === 'danger' ? 'text-danger' : 'text-ink'}`}
+      >
         {name}
       </Text>
       {value !== undefined && (
@@ -64,5 +66,104 @@ export function Row({ name, value, onPress, icon, tone = 'plain', isBusy = false
     >
       {content}
     </Pressable>
+  );
+}
+
+interface SectionTitleProps {
+  title: string;
+  action?: string;
+  /** Dibacakan pembaca layar bila `action` saja kurang jelas. */
+  actionLabel?: string;
+  onAction?: () => void;
+}
+
+/** Judul bagian dengan tombol teks di kanannya. */
+export function SectionTitle({ title, action, actionLabel, onAction }: SectionTitleProps) {
+  return (
+    <View className="min-h-11 flex-row items-center gap-3">
+      <Text accessibilityRole="header" className="flex-1 font-strong text-heading text-ink">
+        {title}
+      </Text>
+      {action && <TextButton title={action} label={actionLabel} onPress={onAction} />}
+    </View>
+  );
+}
+
+interface TextButtonProps {
+  title: string;
+  label?: string;
+  isBusy?: boolean;
+  onPress?: () => void;
+}
+
+export function TextButton({ title, label = title, isBusy = false, onPress }: TextButtonProps) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ busy: isBusy, disabled: isBusy }}
+      disabled={isBusy}
+      onPress={onPress}
+      className="min-h-11 min-w-11 items-end justify-center active:opacity-60"
+    >
+      <Text className={`font-strong text-body text-link ${isBusy ? 'opacity-60' : ''}`}>{title}</Text>
+    </Pressable>
+  );
+}
+
+interface ItemRowProps {
+  icon: IconName;
+  name: string;
+  detail: string;
+  amount?: string;
+  isIncome?: boolean;
+  onPress?: () => void;
+  /** Tombol di kanan, sebagai pengganti `amount`. */
+  children?: ReactNode;
+}
+
+/** Baris dengan ikon bulat: akun atau transaksi. */
+export function ItemRow({ icon, name, detail, amount, isIncome = false, onPress, children }: ItemRowProps) {
+  const label = [name, detail, amount].filter(Boolean).join(', ');
+  const content = (
+    <>
+      <View className="h-11 w-11 items-center justify-center rounded-full bg-white/80">
+        <Icon name={icon} color="#1F3C9A" />
+      </View>
+      <View className="flex-1">
+        <Text className="font-strong text-body text-ink">{name}</Text>
+        <Text className="font-regular text-note text-ink-soft">{detail}</Text>
+      </View>
+      {amount && (
+        <Text
+          className={`max-w-[60%] text-right font-strong text-body ${isIncome ? 'text-income' : 'text-ink'}`}
+        >
+          {amount}
+        </Text>
+      )}
+      {children}
+    </>
+  );
+  const box = 'min-h-[60px] flex-row items-center gap-3 py-1.5';
+
+  if (onPress) {
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        onPress={onPress}
+        className={`${box} active:opacity-60`}
+      >
+        {content}
+      </Pressable>
+    );
+  }
+  // Baris yang berisi tombol tidak digabung, supaya tombolnya tetap terjangkau pembaca layar.
+  return children ? (
+    <View className={box}>{content}</View>
+  ) : (
+    <View accessible accessibilityLabel={label} className={box}>
+      {content}
+    </View>
   );
 }
