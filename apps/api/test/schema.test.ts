@@ -146,3 +146,86 @@ it('transaksi berulang tersimpan dan aktif secara bawaan', async () => {
     .returning();
   expect(recurring).toMatchObject({ amount: '54000.00', isActive: true });
 });
+
+describe('keuangan inti', () => {
+  const CHECK_VIOLATION = '23514';
+
+  async function createAccount(userId: string) {
+    const [account] = await db
+      .insert(accountsTable)
+      .values({ userId, name: 'BCA', type: 'bank' })
+      .returning();
+    return account.accountId;
+  }
+
+  async function expenseOf(userId: string) {
+    return {
+      userId,
+      accountId: await createAccount(userId),
+      type: 'expense' as const,
+      amount: '25000',
+      txDate: '2026-12-30',
+    };
+  }
+
+  it.each(['0', '-1'])('menolak nominal %s', async (amount) => {
+    const expense = await expenseOf(await createUser());
+    const query = db.insert(transactionsTable).values({ ...expense, amount });
+    expect(await pgErrorCode(query)).toBe(CHECK_VIOLATION);
+  });
+
+  it('menolak biaya admin negatif', async () => {
+    const expense = await expenseOf(await createUser());
+    const query = db.insert(transactionsTable).values({ ...expense, feeAmount: '-1' });
+    expect(await pgErrorCode(query)).toBe(CHECK_VIOLATION);
+  });
+
+  it('mendukung baris penyesuaian saldo', async () => {
+    const expense = await expenseOf(await createUser());
+    const query = db.insert(transactionsTable).values([
+      { ...expense, type: 'adjustment_in' },
+      { ...expense, type: 'adjustment_out' },
+    ]);
+    expect(await pgErrorCode(query)).toBeUndefined();
+  });
+
+  it('clientRequestId unik per pengguna, dan boleh kosong berkali-kali', async () => {
+    const [a, b] = [await expenseOf(await createUser('a@x.com')), await expenseOf(await createUser('b@x.com'))];
+    const clientRequestId = crypto.randomUUID();
+    await db.insert(transactionsTable).values([a, a, { ...a, clientRequestId }, { ...b, clientRequestId }]);
+    const query = db.insert(transactionsTable).values({ ...a, clientRequestId });
+    expect(await pgErrorCode(query)).toBe(UNIQUE_VIOLATION);
+  });
+
+  it('nama kategori unik per pengguna dan jenis, tanpa membedakan huruf besar', async () => {
+    const [a, b] = [await createUser('a@x.com'), await createUser('b@x.com')];
+    await db.insert(categoriesTable).values([
+      { userId: a, name: 'Lainnya', type: 'expense' },
+      { userId: a, name: 'Lainnya', type: 'income' },
+      { userId: b, name: 'Lainnya', type: 'expense' },
+    ]);
+    const query = db.insert(categoriesTable).values({ userId: a, name: 'lainnya', type: 'expense' });
+    expect(await pgErrorCode(query)).toBe(UNIQUE_VIOLATION);
+  });
+
+  it('updated_at berubah setiap kali data diubah', async () => {
+    const userId = await createUser();
+    const expense = await expenseOf(userId);
+    const old = new Date('2020-01-01T00:00:00Z');
+    const [category] = await db
+      .insert(categoriesTable)
+      .values({ userId, name: 'Makan', type: 'expense', updatedAt: old })
+      .returning();
+    await db.insert(transactionsTable).values({ ...expense, updatedAt: old });
+    await db.update(usersTable).set({ updatedAt: old });
+    await db.update(accountsTable).set({ updatedAt: old });
+
+    const updated = [
+      await db.update(usersTable).set({ name: 'Budi S' }).returning(),
+      await db.update(accountsTable).set({ name: 'Mandiri' }).returning(),
+      await db.update(categoriesTable).set({ name: 'Jajan' }).where(eq(categoriesTable.categoryId, category.categoryId)).returning(),
+      await db.update(transactionsTable).set({ note: 'kopi' }).returning(),
+    ];
+    for (const [row] of updated) expect(row.updatedAt.getTime()).toBeGreaterThan(old.getTime());
+  });
+});

@@ -23,7 +23,7 @@
 - Nominal dan catatan tidak ditulis ke log.
 - Mobile dapat dipakai pada lebar 360 dp, area sentuh minimal 44, dengan keadaan memuat, kosong, dan gagal di setiap layar.
 - Kunci akun selalu diambil berurutan menurut `account_id` supaya dua transfer berlawanan arah tidak saling mengunci.
-- **Git dikerjakan pengguna.** Agent hanya mengubah file dan mengusulkan pesan commit. Task 1–7 di branch `api`, Task 8–11 di `mobile`.
+- **Git dikerjakan pengguna.** Agent hanya mengubah file dan mengusulkan pesan commit. Semua task dikerjakan di branch `mobile`, karena lockfile branch `api` tidak memuat library mobile.
 - **Minta izin** sebelum menjalankan migrasi pada `kendali_db` dan sebelum memasang library.
 
 ## Fokus tinjauan
@@ -61,11 +61,11 @@ Kode error baru: `ACCOUNT_NOT_FOUND` 404, `ACCOUNT_ARCHIVED` 409, `CATEGORY_NOT_
 
 **Menghasilkan:** enum `transaction_type` ditambah `adjustment_in` dan `adjustment_out`; kolom `transactions.client_request_id uuid null`; `updated_at` berubah otomatis (`$onUpdate`).
 
-- [ ] Tulis tes yang gagal: nominal 0 atau negatif ditolak database; `(user_id, client_request_id)` unik; nama kategori unik per pengguna dan jenis tanpa membedakan huruf besar; `updated_at` berubah setelah `update`.
-- [ ] Jalankan `pnpm --filter api test`. Harapan: tes baru gagal.
-- [ ] Tambahkan `CHECK (amount > 0)`, `CHECK (fee_amount >= 0)`, indeks unik di atas, dan indeks `transactions (user_id, tx_date desc, created_at desc, transaction_id desc)`, `(account_id)`, `(category_id)`. Jangan menyebut nilai enum baru di dalam migrasi yang sama; PostgreSQL menolaknya.
-- [ ] Buat migrasi dengan `db:generate`. Tambahkan pengisian kategori bawaan (daftar di Task 4) untuk pengguna yang belum punya kategori.
-- [ ] Jalankan tes lagi. Harapan: lulus.
+- [x] Tulis tes yang gagal: nominal 0 atau negatif ditolak database; `(user_id, client_request_id)` unik; nama kategori unik per pengguna dan jenis tanpa membedakan huruf besar; `updated_at` berubah setelah `update`.
+- [x] Jalankan `pnpm --filter api test`. Harapan: tes baru gagal.
+- [x] Tambahkan `CHECK (amount > 0)`, `CHECK (fee_amount >= 0)`, indeks unik di atas, dan indeks `transactions (user_id, tx_date desc, created_at desc, transaction_id desc)`, `(account_id)`, `(category_id)`. Jangan menyebut nilai enum baru di dalam migrasi yang sama; PostgreSQL menolaknya.
+- [x] Buat migrasi dengan `db:generate`. Tambahkan pengisian kategori bawaan (daftar di Task 4, beserta kunci ikonnya) untuk pengguna yang belum punya kategori.
+- [x] Jalankan tes lagi. Harapan: lulus.
 - [ ] **Berhenti:** minta izin menjalankan migrasi pada `kendali_db`.
 
 ### Task 2: Skema bersama
