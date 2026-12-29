@@ -20,6 +20,10 @@ packages/*/build/
 .nyc_output/
 coverage/
 
+# Expo (dibuat otomatis)
+.expo/
+expo-env.d.ts
+
 # Logs
 *.log
 npm-debug.log*
