@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { CreateTransactionInput, TransactionInput } from '@kendali/shared-schema';
 import type { DbExecutor } from '../../../core/database/client';
 import { isUniqueViolation } from '../../../core/database/errors';
@@ -43,10 +44,24 @@ function assertNotFuture(txDate: string, timezone: string) {
   }
 }
 
-function assertSupported(input: TransactionInput): asserts input is Exclude<TransactionInput, { type: 'transfer' }> {
-  if (input.type === 'transfer') {
-    throw new AppError(400, 'VALIDATION_ERROR', 'Transfer belum tersedia');
+/** Baris yang disimpan untuk sebuah transaksi: dua untuk transfer, satu untuk yang lain. */
+function rowsOf(userId: string, input: TransactionInput) {
+  const { amount, txDate, note } = input;
+  const common = { userId, amount, txDate, note };
+  if (input.type !== 'transfer') {
+    return [{ ...common, type: input.type, accountId: input.accountId, categoryId: input.categoryId }];
   }
+  const { accountId, toAccountId, feeAmount } = input;
+  return [
+    { ...common, type: 'transfer_out' as const, accountId, toAccountId, feeAmount },
+    { ...common, type: 'transfer_in' as const, accountId: toAccountId },
+  ];
+}
+
+const accountIdsOf = (rows: { accountId: string }[]) => rows.map((row) => row.accountId);
+
+async function lockCategoryOf(userId: string, input: TransactionInput, tx: DbExecutor): Promise<void> {
+  if (input.type !== 'transfer') await lockCategoryForUse(userId, input.categoryId, input.type, tx);
 }
 
 export async function getTransaction(userId: string, transactionId: string) {
@@ -57,26 +72,32 @@ export async function getTransaction(userId: string, transactionId: string) {
 
 /** Kiriman ulang dengan `clientRequestId` yang sama mengembalikan transaksi pertama. */
 export async function createTransaction(userId: string, input: CreateTransactionInput) {
-  const existing = await repo.findByRequestId(userId, input.clientRequestId);
+  const { clientRequestId } = input;
+  const existing = await repo.findByRequestId(userId, clientRequestId);
   if (existing) return { transaction: existing, isNew: false };
-  assertSupported(input);
 
   try {
     const transaction = await balanceTransaction(async (tx) => {
       const { timezone } = await lockUserProfile(userId, 'share', tx);
       assertNotFuture(input.txDate, timezone);
-      await lockCategoryForUse(userId, input.categoryId, input.type, tx);
-      const accounts = await lockAccounts(userId, [input.accountId], tx);
+      await lockCategoryOf(userId, input, tx);
+
+      const [first, ...others] = rowsOf(userId, input);
+      const accounts = await lockAccounts(userId, accountIdsOf([first, ...others]), tx);
       accounts.forEach(assertActive);
 
-      const rows = await repo.insertTransactions([{ ...input, userId }], tx);
+      const transferPairId = input.type === 'transfer' ? randomUUID() : null;
+      const rows = await repo.insertTransactions(
+        [{ ...first, clientRequestId }, ...others].map((row) => ({ ...row, transferPairId })),
+        tx,
+      );
       await changeBalances([], rows, tx);
-      return rows[0];
+      return repo.findTransaction(userId, rows[0].transactionId, tx);
     });
-    return { transaction, isNew: true };
+    return { transaction: transaction!, isNew: true };
   } catch (error) {
     // Kiriman yang sama selesai lebih dulu.
-    const winner = isUniqueViolation(error) && (await repo.findByRequestId(userId, input.clientRequestId));
+    const winner = isUniqueViolation(error) && (await repo.findByRequestId(userId, clientRequestId));
     if (!winner) throw error;
     return { transaction: winner, isNew: false };
   }
@@ -85,26 +106,32 @@ export async function createTransaction(userId: string, input: CreateTransaction
 export async function updateTransaction(userId: string, transactionId: string, input: TransactionInput) {
   // Jenis tidak pernah berubah, jadi cukup diperiksa sekali sebelum transaksi database dimulai.
   const { type } = await getTransaction(userId, transactionId);
-  if (type !== input.type) {
+  const currentType = type === 'transfer_out' || type === 'transfer_in' ? 'transfer' : type;
+  if (currentType !== input.type) {
     throw new AppError(400, 'TYPE_LOCKED', 'Jenis transaksi tidak bisa diubah. Hapus, lalu catat ulang');
   }
-  assertSupported(input);
 
   return balanceTransaction(async (tx) => {
     const { timezone } = await lockUserProfile(userId, 'share', tx);
-    await lockCategoryForUse(userId, input.categoryId, input.type, tx);
+    await lockCategoryOf(userId, input, tx);
     const before = await repo.lockTransaction(userId, transactionId, tx);
-    if (!before) throw notFound();
+    if (before.length === 0) throw notFound();
     // Tanggal lama tetap boleh disimpan, misalnya setelah pengguna pindah zona waktu.
-    if (input.txDate !== before.txDate) assertNotFuture(input.txDate, timezone);
+    if (input.txDate !== before[0].txDate) assertNotFuture(input.txDate, timezone);
 
-    const accounts = await lockAccounts(userId, [before.accountId, input.accountId], tx);
+    const changes = rowsOf(userId, input);
+    const oldIds = accountIdsOf(before);
+    const accounts = await lockAccounts(userId, [...oldIds, ...accountIdsOf(changes)], tx);
     // Akun arsip hanya boleh dipakai oleh transaksi yang memang sudah ada di sana.
-    if (input.accountId !== before.accountId) assertActive(accounts.get(input.accountId)!);
+    accounts.forEach((account, id) => oldIds.includes(id) || assertActive(account));
 
-    const after = await repo.updateTransaction(transactionId, input, tx);
-    await changeBalances([before], [after], tx);
-    return after;
+    const after: repo.Transaction[] = [];
+    for (const row of before) {
+      const change = changes.find((item) => item.type === row.type)!;
+      after.push(await repo.updateTransaction(row.transactionId, change, tx));
+    }
+    await changeBalances(before, after, tx);
+    return (await repo.findTransaction(userId, transactionId, tx))!;
   });
 }
 
@@ -112,9 +139,9 @@ export async function deleteTransaction(userId: string, transactionId: string): 
   if (!isUuid(transactionId)) throw notFound();
   await balanceTransaction(async (tx) => {
     const before = await repo.lockTransaction(userId, transactionId, tx);
-    if (!before) throw notFound();
-    await lockAccounts(userId, [before.accountId], tx);
-    await repo.deleteTransaction(transactionId, tx);
-    await changeBalances([before], [], tx);
+    if (before.length === 0) throw notFound();
+    await lockAccounts(userId, accountIdsOf(before), tx);
+    await repo.deleteTransactions(before.map((row) => row.transactionId), tx);
+    await changeBalances(before, [], tx);
   });
 }

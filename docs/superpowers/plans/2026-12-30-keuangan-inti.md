@@ -138,12 +138,12 @@ Bawaan pengeluaran: Makan & minum, Transportasi, Belanja, Tagihan, Kesehatan, Hi
 
 Dua baris dengan `transfer_pair_id` yang sama. `client_request_id` dan `fee_amount` hanya pada baris `transfer_out`. Balasan setiap baris memuat `counterpartAccountId`.
 
-- [ ] Tulis tes:
+- [x] Tulis tes:
   - Transfer 100.000 dengan biaya 2.500: asal −102.500, tujuan +100.000.
   - Mengubah atau menghapus lewat baris mana pun memengaruhi keduanya.
   - Transfer A→B dan B→A masing-masing 20 kali secara bersamaan selesai tanpa error, dan saldonya cocok.
   - Mengubah transfer menjadi pengeluaran dibalas 400 `TYPE_LOCKED`.
-- [ ] Jalankan (gagal), implementasikan, jalankan lagi (lulus).
+- [x] Jalankan (gagal), implementasikan, jalankan lagi (lulus).
 
 ### Task 7: Riwayat dan ringkasan
 

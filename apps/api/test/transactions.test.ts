@@ -58,6 +58,7 @@ describe('catat', () => {
       transactionId: expect.any(String),
       type: 'expense',
       accountId: bca,
+      counterpartAccountId: null,
       categoryId: makan,
       amount: '25000.00',
       feeAmount: '0.00',
