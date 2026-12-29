@@ -19,7 +19,7 @@ const id = (label: string) =>
     .uuid(`${label} tidak valid`)
     .toLowerCase();
 
-const choice = <T extends [string, ...string[]]>(label: string, values: T) =>
+const choice = <U extends string, T extends [U, ...U[]]>(label: string, values: T) =>
   z.enum(values, { errorMap: () => ({ message: `${label} tidak dikenal` }) });
 
 const hasChanges = (data: object) => Object.keys(data).length > 0;

@@ -4,6 +4,7 @@ import type { AppConfig } from './core/config';
 import { db } from './core/database/client';
 import authRoutes from './modules/auth/routes/auth.routes';
 import accountRoutes from './modules/finance/routes/account.routes';
+import categoryRoutes from './modules/finance/routes/category.routes';
 import userRoutes from './modules/users/routes/user.routes';
 import { registerErrorHandler } from './core/errors/error-handler';
 import { registerDevCors } from './core/middleware/dev-cors';
@@ -46,6 +47,7 @@ export async function buildApp(config: AppConfig): Promise<FastifyInstance> {
   await app.register(authRoutes, { prefix: `${API_PREFIX}/auth` });
   await app.register(userRoutes, { prefix: `${API_PREFIX}/users` });
   await app.register(accountRoutes, { prefix: `${API_PREFIX}/accounts` });
+  await app.register(categoryRoutes, { prefix: `${API_PREFIX}/categories` });
 
   app.get(`${API_PREFIX}/health`, async () => ({
     success: true,

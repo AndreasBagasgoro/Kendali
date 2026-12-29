@@ -2,7 +2,7 @@ import { db, type DbExecutor } from '../../../core/database/client';
 import { AppError } from '../../../core/errors/app-error';
 import * as userRepository from '../repository/user.repository';
 import * as authModule from '../../auth';
-import { hasAccounts } from '../../finance';
+import { createDefaultCategories, hasAccounts } from '../../finance';
 
 export async function getUserByEmail(email: string, executor?: DbExecutor) {
   return userRepository.findUserByEmail(email, executor);
@@ -18,8 +18,14 @@ export async function lockUserProfile(userId: string, mode: 'share' | 'update', 
   return user;
 }
 
+/** Pengguna dan kategori bawaannya tersimpan bersama atau tidak sama sekali. */
 export async function createNewUser(data: { email: string; name: string; avatarUrl?: string }, executor?: DbExecutor) {
-  return userRepository.createUser(data, executor);
+  const create = async (tx: DbExecutor) => {
+    const user = await userRepository.createUser(data, tx);
+    await createDefaultCategories(user.userId, tx);
+    return user;
+  };
+  return executor ? create(executor) : db.transaction(create);
 }
 
 export async function changeUserPassword(userId: string, oldPass: string, newPass: string) {

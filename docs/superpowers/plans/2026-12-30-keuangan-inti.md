@@ -107,12 +107,12 @@ Kode error baru: `ACCOUNT_NOT_FOUND` 404, `ACCOUNT_ARCHIVED` 409, `ACCOUNT_IN_US
 
 Bawaan pengeluaran: Makan & minum, Transportasi, Belanja, Tagihan, Kesehatan, Hiburan, Pendidikan, Lainnya. Bawaan pemasukan: Gaji, Bonus, Hadiah, Lainnya.
 
-- [ ] Tulis tes:
+- [x] Tulis tes:
   - Pendaftaran lewat email dan Google sama-sama menghasilkan 12 kategori; bila pembuatannya gagal, pengguna tidak tersisa.
   - Nama yang sama dengan beda huruf besar dibalas 409.
   - Kategori yang dipakai tidak bisa dihapus tanpa `moveTo`; dengan `moveTo`, transaksinya pindah lalu kategori terhapus.
   - `moveTo` ke jenis yang berbeda, ke dirinya sendiri, atau ke milik orang lain ditolak.
-- [ ] Jalankan (gagal), implementasikan, jalankan lagi (lulus).
+- [x] Jalankan (gagal), implementasikan, jalankan lagi (lulus).
 
 ### Task 5: Pemasukan dan pengeluaran
 
