@@ -33,6 +33,10 @@ PostgreSQL Kendali memakai port **5433** di komputer supaya tidak bentrok dengan
 
 Login Google hanya tersedia di development build, tidak di Expo Go.
 
+## Melihat tampilan di browser
+
+Hanya untuk mempercepat pengecekan, bukan untuk pengguna. Nyalakan API dan Expo, lalu buka <http://localhost:8081>. Harus lewat `localhost`, bukan alamat IP. Sesi hilang saat tab ditutup, dan login Google tidak tersedia.
+
 ## Membuat aplikasi untuk ponsel
 
 Jalankan dari `apps/mobile`. Perintah ini mengirim kode ke layanan build Expo.
