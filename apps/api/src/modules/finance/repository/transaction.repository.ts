@@ -1,10 +1,18 @@
-import { and, asc, eq, inArray, ne, or, sql } from 'drizzle-orm';
+import type { ListTransactionsInput, SummaryInput } from '@kendali/shared-schema';
+import { and, asc, desc, eq, gte, inArray, lte, ne, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { db, type DbExecutor } from '../../../core/database/client';
 import { transactionsTable } from '../schema/transaction.schema';
 
 export type Transaction = typeof transactionsTable.$inferSelect;
 export type NewTransaction = typeof transactionsTable.$inferInsert;
+
+/** Posisi transaksi terakhir di sebuah halaman; `createdAt` sampai mikrodetik. */
+export interface Position {
+  txDate: string;
+  createdAt: string;
+  transactionId: string;
+}
 
 export async function insertTransactions(rows: NewTransaction[], tx: DbExecutor): Promise<Transaction[]> {
   return tx.insert(transactionsTable).values(rows).returning();
@@ -28,17 +36,13 @@ const view = {
   txDate: transactionsTable.txDate,
 };
 
+const isPair = and(
+  eq(pair.transferPairId, transactionsTable.transferPairId),
+  ne(pair.transactionId, transactionsTable.transactionId),
+);
+
 const selectView = (executor: DbExecutor) =>
-  executor
-    .select(view)
-    .from(transactionsTable)
-    .leftJoin(
-      pair,
-      and(
-        eq(pair.transferPairId, transactionsTable.transferPairId),
-        ne(pair.transactionId, transactionsTable.transactionId),
-      ),
-    );
+  executor.select(view).from(transactionsTable).leftJoin(pair, isPair);
 
 export type TransactionView = Awaited<ReturnType<typeof selectView>>[number];
 
@@ -56,6 +60,67 @@ export async function findByRequestId(userId: string, clientRequestId: string): 
     and(eq(transactionsTable.userId, userId), eq(transactionsTable.clientRequestId, clientRequestId)),
   );
   return row ?? null;
+}
+
+const typesOf: Record<NonNullable<ListTransactionsInput['type']>, Transaction['type'][]> = {
+  income: ['income'],
+  expense: ['expense'],
+  transfer: ['transfer_out', 'transfer_in'],
+  adjustment: ['adjustment_in', 'adjustment_out'],
+};
+
+const inPeriod = (userId: string, { from, to }: SummaryInput) =>
+  and(
+    eq(transactionsTable.userId, userId),
+    from ? gte(transactionsTable.txDate, from) : undefined,
+    to ? lte(transactionsTable.txDate, to) : undefined,
+  );
+
+/** Riwayat terbaru lebih dulu, dimulai setelah posisi `after`. */
+export async function findTransactions(
+  userId: string,
+  filter: Omit<ListTransactionsInput, 'cursor'>,
+  after: Position | null,
+) {
+  const { transactionId, txDate, createdAt } = transactionsTable;
+  return db
+    .select({
+      item: view,
+      // Tanggal JavaScript hanya sampai milidetik, sedangkan penanda halaman perlu mikrodetik.
+      createdAt: sql<string>`to_char(${createdAt}, 'YYYY-MM-DD"T"HH24:MI:SS.US')`,
+    })
+    .from(transactionsTable)
+    .leftJoin(pair, isPair)
+    .where(
+      and(
+        inPeriod(userId, filter),
+        filter.type ? inArray(transactionsTable.type, typesOf[filter.type]) : undefined,
+        filter.categoryId ? eq(transactionsTable.categoryId, filter.categoryId) : undefined,
+        // Tanpa filter akun, sisi masuk disembunyikan supaya transfer tampil sekali.
+        filter.accountId
+          ? eq(transactionsTable.accountId, filter.accountId)
+          : ne(transactionsTable.type, 'transfer_in'),
+        after
+          ? sql`(${txDate}, ${createdAt}, ${transactionId}) < (${after.txDate}::date, ${after.createdAt}::timestamp, ${after.transactionId}::uuid)`
+          : undefined,
+      ),
+    )
+    .orderBy(desc(txDate), desc(createdAt), desc(transactionId))
+    .limit(filter.limit);
+}
+
+/** Transfer tidak dihitung, kecuali biaya adminnya. */
+export async function summarize(userId: string, period: SummaryInput) {
+  const { type, amount, feeAmount } = transactionsTable;
+  const [row] = await db
+    .select({
+      income: sql<string>`coalesce(sum(${amount}) filter (where ${type} = 'income'), 0.00)`,
+      expense: sql<string>`coalesce(sum(${amount}) filter (where ${type} = 'expense'), 0.00) + coalesce(sum(${feeAmount}), 0.00)`,
+      adjustment: sql<string>`coalesce(sum(${amount}) filter (where ${type} = 'adjustment_in'), 0.00) - coalesce(sum(${amount}) filter (where ${type} = 'adjustment_out'), 0.00)`,
+    })
+    .from(transactionsTable)
+    .where(inPeriod(userId, period));
+  return row;
 }
 
 /**

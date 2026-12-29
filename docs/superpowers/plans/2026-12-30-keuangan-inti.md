@@ -151,14 +151,14 @@ Dua baris dengan `transfer_pair_id` yang sama. `client_request_id` dan `fee_amou
 
 Urutan: `tx_date`, `created_at`, `transaction_id`, semuanya terbaru dulu. `cursor` memuat ketiganya dengan ketelitian mikrodetik. `limit` bawaan 30, maksimal 100. Tanpa filter akun, baris `transfer_in` disembunyikan agar transfer tampil sekali; dengan filter akun, tampil baris milik akun itu.
 
-- [ ] Tulis tes:
+- [x] Tulis tes:
   - Setiap filter dan gabungannya; 65 transaksi pada tanggal yang sama terbaca lengkap tanpa ganda, juga bila ada yang dihapus di antara dua halaman.
   - Ringkasan: biaya transfer masuk pengeluaran, transfer tidak dihitung, penyesuaian terpisah.
   - Perubahan total saldo = pemasukan − pengeluaran ± penyesuaian (aturan 5.1).
   - Data orang lain tidak pernah muncul.
-- [ ] Jalankan (gagal), implementasikan, jalankan lagi (lulus).
-- [ ] Ukur `GET /transactions` dan `/summary` dengan 10.000 transaksi di database tes. Harapan: p95 ≤ 500 ms.
-- [ ] Jalankan `docker build` dan seluruh tes API.
+- [x] Jalankan (gagal), implementasikan, jalankan lagi (lulus).
+- [x] Ukur `GET /transactions` dan `/summary` dengan 10.000 transaksi di database tes. Harapan: p95 ≤ 500 ms.
+- [x] Jalankan `docker build` dan seluruh tes API.
 
 ### Task 8: Desain layar
 

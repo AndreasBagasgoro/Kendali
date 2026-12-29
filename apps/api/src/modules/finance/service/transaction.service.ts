@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { CreateTransactionInput, TransactionInput } from '@kendali/shared-schema';
+import type { CreateTransactionInput, ListTransactionsInput, SummaryInput, TransactionInput } from '@kendali/shared-schema';
 import type { DbExecutor } from '../../../core/database/client';
 import { isUniqueViolation } from '../../../core/database/errors';
 import { AppError } from '../../../core/errors/app-error';
@@ -10,6 +10,7 @@ import { applyToBalance } from '../repository/account.repository';
 import * as repo from '../repository/transaction.repository';
 import { assertActive, balanceTransaction, lockAccounts } from './account.service';
 import { lockCategoryForUse } from './category.service';
+import { decodeCursor, encodeCursor } from './cursor';
 
 // Urutan penguncian selalu sama: profil, kategori, transaksi, lalu akun.
 // Urutan yang berbeda bisa membuat dua permintaan saling menunggu.
@@ -69,6 +70,21 @@ export async function getTransaction(userId: string, transactionId: string) {
   if (!transaction) throw notFound();
   return transaction;
 }
+
+export async function getTransactions(userId: string, { cursor, ...filter }: ListTransactionsInput) {
+  const { limit } = filter;
+  const after = cursor ? decodeCursor(cursor) : null;
+  // Satu baris lebih, untuk mengetahui apakah masih ada halaman berikutnya.
+  const rows = await repo.findTransactions(userId, { ...filter, limit: limit + 1 }, after);
+  const page = rows.slice(0, limit);
+  const last = page.at(-1);
+  return {
+    items: page.map((row) => row.item),
+    nextCursor: rows.length > limit && last ? encodeCursor({ ...last.item, createdAt: last.createdAt }) : null,
+  };
+}
+
+export const getSummary = (userId: string, period: SummaryInput) => repo.summarize(userId, period);
 
 /** Kiriman ulang dengan `clientRequestId` yang sama mengembalikan transaksi pertama. */
 export async function createTransaction(userId: string, input: CreateTransactionInput) {
