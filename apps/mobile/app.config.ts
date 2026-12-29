@@ -30,5 +30,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       ? [['@react-native-google-signin/google-signin', { iosUrlScheme }] as [string, unknown]]
       : []),
   ],
+  owner: 'andreasbagasgoro',
+  extra: { eas: { projectId: '984996d9-957c-4a24-b8b6-614870752bb1' } },
   experiments: { typedRoutes: true },
 });

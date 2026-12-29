@@ -1,8 +1,10 @@
 import Constants, { ExecutionEnvironment } from 'expo-constants';
+import { Platform } from 'react-native';
 import { config } from './config';
 
-/** Google Sign-In memakai kode native yang tidak ada di Expo Go. */
+/** Google Sign-In memakai kode native yang tidak ada di Expo Go dan browser. */
 export const isGoogleAvailable = (): boolean =>
+  Platform.OS !== 'web' &&
   config.googleWebClientId !== '' &&
   Constants.executionEnvironment !== ExecutionEnvironment.StoreClient;
 

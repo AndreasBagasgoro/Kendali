@@ -1,4 +1,5 @@
 import Constants from 'expo-constants';
+import { Platform } from 'react-native';
 
 const mockGoogle = { configure: jest.fn(), hasPlayServices: jest.fn(), signIn: jest.fn() };
 jest.mock('@react-native-google-signin/google-signin', () => ({ GoogleSignin: mockGoogle }));
@@ -14,6 +15,12 @@ test('mengembalikan ID token untuk client ID web', async () => {
 test('mengembalikan null bila pengguna membatalkan', async () => {
   mockGoogle.signIn.mockResolvedValue({ type: 'cancelled', data: null });
   await expect(getGoogleIdToken()).resolves.toBeNull();
+});
+
+test('tidak tersedia di browser', () => {
+  const platform = jest.replaceProperty(Platform, 'OS', 'web');
+  expect(isGoogleAvailable()).toBe(false);
+  platform.restore();
 });
 
 test('tidak tersedia di Expo Go', () => {

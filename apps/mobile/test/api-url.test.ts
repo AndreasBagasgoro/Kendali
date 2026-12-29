@@ -25,6 +25,15 @@ describe('alamat API saat pengembangan', () => {
     }
   });
 
+  it('memakai localhost di browser, karena API mengizinkan alamat itu', () => {
+    expect(resolveApiUrl(LAMA, 'localhost:8081', { isBrowser: true })).toBe(
+      'http://localhost:3000/api/v1',
+    );
+    expect(resolveApiUrl('https://api.kendali.id/api/v1', 'localhost:8081', { isBrowser: true })).toBe(
+      'https://api.kendali.id/api/v1',
+    );
+  });
+
   it('membuang garis miring di akhir', () => {
     expect(resolveApiUrl('https://api.kendali.id/api/v1//', undefined)).toBe(
       'https://api.kendali.id/api/v1',
