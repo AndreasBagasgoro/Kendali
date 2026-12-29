@@ -10,6 +10,7 @@
     "@tanstack/react-query": "^5.100.0",
     "expo": "~58.1.5",
     "expo-constants": "~58.0.16",
+    "expo-dev-client": "~58.0.23",
     "expo-font": "~58.0.12",
     "expo-linear-gradient": "~58.0.4",
     "expo-linking": "~58.0.18",
@@ -45,6 +46,7 @@
   },
   "scripts": {
     "shared": "pnpm --filter @kendali/shared-schema build",
+    "eas-build-post-install": "pnpm run shared",
     "start": "pnpm run shared && expo start",
     "android": "pnpm run shared && expo run:android",
     "ios": "pnpm run shared && expo run:ios",

@@ -1,3 +1,6 @@
+import Constants from 'expo-constants';
+import { resolveApiUrl } from './api-url';
+
 // Expo mengganti process.env.EXPO_PUBLIC_* saat build, jadi namanya harus ditulis utuh.
 const apiUrl = process.env.EXPO_PUBLIC_API_URL;
 
@@ -6,6 +9,6 @@ if (!apiUrl) {
 }
 
 export const config = {
-  apiUrl: apiUrl.replace(/\/+$/, ''),
+  apiUrl: resolveApiUrl(apiUrl, __DEV__ ? Constants.expoConfig?.hostUri : undefined),
   googleWebClientId: process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID ?? '',
 };
