@@ -72,6 +72,7 @@ describe('membuat habit', () => {
       icon: 'walk',
       schedule: everyDay,
       isArchived: false,
+      hasLogs: false,
       streak: { count: 0, unit: 'day' },
       consistency: null,
       today: { isDue: true, status: null },

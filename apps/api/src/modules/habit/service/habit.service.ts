@@ -8,7 +8,7 @@ import { isUuid } from '../../../core/validation/is-uuid';
 import { getUserById, lockUserProfile } from '../../users';
 import { findLogs, hasLogs } from '../repository/habit-log.repository';
 import * as repo from '../repository/habit.repository';
-import { calculateProgress, isScheduledOn, type Progress } from './progress';
+import { calculateProgress, isMissedOn, isScheduledOn, type Progress } from './progress';
 
 export interface HabitView extends Progress {
   habitId: string;
@@ -16,6 +16,8 @@ export interface HabitView extends Progress {
   icon: string;
   schedule: Schedule;
   isArchived: boolean;
+  /** Sudah pernah ditandai, sehingga hanya bisa diarsipkan dan tidak bisa dihapus. */
+  hasLogs: boolean;
 }
 
 export const habitNotFound = () => new AppError(404, 'HABIT_NOT_FOUND', 'Habit tidak ditemukan');
@@ -57,22 +59,29 @@ async function loadHabits(userId: string, today: string, tx: DbExecutor, habitId
 
   return habits.map(({ habitId, name, icon, isArchived }) => {
     const periods = schedules.get(habitId)!;
+    const habitLogs = logs.get(habitId) ?? [];
     return {
       habitId,
       name,
       icon,
       schedule: toSchedule(periods.at(-1)!),
       isArchived,
-      ...calculateProgress(periods, logs.get(habitId) ?? [], today),
+      hasLogs: habitLogs.length > 0,
+      ...calculateProgress(periods, habitLogs, today),
     };
   });
 }
 
-export async function getHabits(userId: string): Promise<HabitView[]> {
+async function getToday(userId: string): Promise<string> {
   const user = await getUserById(userId);
   if (!user) throw new AppError(404, 'USER_NOT_FOUND', 'User tidak ditemukan');
+  return dateIn(user.timezone);
+}
+
+export async function getHabits(userId: string): Promise<HabitView[]> {
+  const today = await getToday(userId);
   // Ketiga kueri harus melihat keadaan yang sama, walau ada habit yang sedang dibuat atau dihapus.
-  return db.transaction((tx) => loadHabits(userId, dateIn(user.timezone), tx), {
+  return db.transaction((tx) => loadHabits(userId, today, tx), {
     isolationLevel: 'repeatable read',
     accessMode: 'read only',
   });
@@ -178,14 +187,19 @@ export async function getHabitDays(userId: string, habitId: string, month: strin
   const dates: string[] = [];
   for (let date = `${month}-01`; date.startsWith(month); date = addDays(date, 1)) dates.push(date);
 
-  const [periods, logs] = await Promise.all([
+  const [today, periods, logs] = await Promise.all([
+    getToday(userId),
     repo.findSchedules(userId, habitId),
     findLogs(userId, { habitId, from: dates[0], to: dates.at(-1) }),
   ]);
   const statuses = new Map(logs.map(({ date, status }) => [date, status]));
-  return dates.map((date) => ({
-    date,
-    isScheduled: isScheduledOn(periods, date),
-    status: statuses.get(date) ?? null,
-  }));
+  return dates.map((date) => {
+    const status = statuses.get(date) ?? null;
+    return {
+      date,
+      isScheduled: isScheduledOn(periods, date),
+      isMissed: isMissedOn(periods, date, status, today),
+      status,
+    };
+  });
 }

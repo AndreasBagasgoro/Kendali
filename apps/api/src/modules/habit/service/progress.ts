@@ -40,6 +40,10 @@ export function isScheduledOn(periods: Period[], date: string): boolean {
   return isDayScheduled(period, date) || Boolean(period?.timesPerWeek);
 }
 
+/** Hari terjadwal yang sudah lewat tanpa tanda. Pada jadwal mingguan tidak ada hari yang wajib. */
+export const isMissedOn = (periods: Period[], date: string, status: Log['status'] | null, today: string): boolean =>
+  !status && date < today && isDayScheduled(periodOn(periods, date), date);
+
 const percentage = (done: number, expected: number) =>
   expected === 0 ? null : Math.round((100 * done) / expected);
 

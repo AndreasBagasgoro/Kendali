@@ -43,13 +43,13 @@ describe('check-in', () => {
     const id = await createId();
     expect(await put(id, date(1))).toMatchObject({
       status: 200,
-      data: { habitId: id, streak: { count: 1 }, consistency: 100, today: { isDue: true, status: 'done' } },
+      data: { habitId: id, streak: { count: 1 }, consistency: 100, today: { isDue: true, status: 'done' }, hasLogs: true },
     });
     expect((await put(id, date(1), 'skipped')).data).toMatchObject({
       streak: { count: 0 },
       today: { isDue: true, status: 'skipped' },
     });
-    expect((await remove(id, date(1))).data.today).toEqual({ isDue: true, status: null });
+    expect((await remove(id, date(1))).data).toMatchObject({ today: { isDue: true, status: null }, hasLogs: false });
     expect(await remove(id, date(1))).toMatchObject({ status: 200 });
     expect(await db.$count(habitLogsTable)).toBe(0);
   });
@@ -128,7 +128,7 @@ describe('check-in', () => {
 });
 
 describe('kalender satu bulan', () => {
-  type Day = { date: string; isScheduled: boolean; status: string | null };
+  type Day = { date: string; isScheduled: boolean; isMissed: boolean; status: string | null };
   const days = async (id: string, month: string): Promise<Day[]> =>
     (await budi.call('GET', `/habits/${id}/days?month=${month}`)).data;
 
@@ -146,9 +146,23 @@ describe('kalender satu bulan', () => {
     const scheduled = december.filter((day) => day.isScheduled).map((day) => Number(day.date.slice(-2)));
     expect(scheduled).toEqual([8, 9, 14, 21, 28]);
     expect(december.filter((day) => day.status)).toEqual([
-      { date: '2026-12-08', isScheduled: true, status: 'done' },
-      { date: '2026-12-09', isScheduled: true, status: 'skipped' },
+      { date: '2026-12-08', isScheduled: true, isMissed: false, status: 'done' },
+      { date: '2026-12-09', isScheduled: true, isMissed: false, status: 'skipped' },
     ]);
+  });
+
+  it('terlewat hanya hari terjadwal tanpa tanda sebelum hari ini, dan tidak pernah untuk jadwal mingguan', async () => {
+    const id = await createId();
+    await put(id, date(1));
+    goTo(4);
+    await put(id, date(3), 'skipped');
+    // Tanggal 4 dan 5 memakai jadwal mingguan, lalu kembali ke hari tertentu.
+    await budi.call('PATCH', `/habits/${id}`, { schedule: { type: 'weekly', times: 2 } });
+    goTo(6);
+    await budi.call('PATCH', `/habits/${id}`, { schedule: everyDay });
+    goTo(8);
+    const missed = (await days(id, '2026-12')).filter((day) => day.isMissed).map((day) => day.date);
+    expect(missed).toEqual([date(2), date(6), date(7)]);
   });
 
   it('panjang bulan mengikuti kalender', async () => {
