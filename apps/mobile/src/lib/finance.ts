@@ -4,8 +4,11 @@ import type {
   AdjustBalanceInput,
   CategoryIcon,
   CreateAccountInput,
+  CreateCategoryInput,
+  ListTransactionsInput,
   TransactionInput,
   UpdateAccountInput,
+  UpdateCategoryInput,
 } from '@kendali/shared-schema';
 import { api, ApiError } from './api';
 import { subtractMoney } from './money';
@@ -40,7 +43,12 @@ export interface Transaction {
 }
 
 export interface TransactionFilter {
+  from?: string;
+  to?: string;
+  type?: ListTransactionsInput['type'];
   accountId?: string;
+  categoryId?: string;
+  cursor?: string;
   limit?: number;
 }
 
@@ -48,7 +56,9 @@ export const getAccounts = () => api<Account[]>('/accounts');
 export const getCategories = () => api<Category[]>('/categories');
 
 export const getTransactions = (filter: TransactionFilter) => {
-  const query = Object.entries(filter).map(([name, value]) => `${name}=${encodeURIComponent(value)}`);
+  const query = Object.entries(filter)
+    .filter(([, value]) => value !== undefined)
+    .map(([name, value]) => `${name}=${encodeURIComponent(value)}`);
   return api<{ items: Transaction[]; nextCursor: string | null }>(`/transactions?${query.join('&')}`);
 };
 
@@ -60,30 +70,42 @@ export const FINANCE = 'finance';
 
 export const refreshFinance = () => queryClient.invalidateQueries({ queryKey: [FINANCE] });
 
-/** Menampilkan akun yang baru disimpan tanpa menunggu daftar dimuat ulang. */
-async function saveAccount(request: Promise<Account>): Promise<void> {
+/** Menampilkan data yang baru disimpan tanpa menunggu daftarnya dimuat ulang. */
+async function saveTo<K extends string, T extends Record<K, string>>(list: string, key: K, request: Promise<T>) {
   const saved = await request;
-  queryClient.setQueryData<Account[]>([FINANCE, 'accounts'], (accounts) => {
-    if (!accounts) return undefined;
-    const isKnown = accounts.some(({ accountId }) => accountId === saved.accountId);
-    return isKnown
-      ? accounts.map((account) => (account.accountId === saved.accountId ? saved : account))
-      : [...accounts, saved];
+  queryClient.setQueryData<T[]>([FINANCE, list], (items) => {
+    if (!items) return undefined;
+    const isKnown = items.some((item) => item[key] === saved[key]);
+    return isKnown ? items.map((item) => (item[key] === saved[key] ? saved : item)) : [...items, saved];
   });
   void refreshFinance();
 }
 
-export const createAccount = (input: CreateAccountInput) =>
-  saveAccount(api('/accounts', { method: 'POST', body: input }));
+const saveAccount = (path: string, method: 'POST' | 'PATCH', body: object) =>
+  saveTo('accounts', 'accountId', api<Account>(`/accounts${path}`, { method, body }));
+
+export const createAccount = (input: CreateAccountInput) => saveAccount('', 'POST', input);
 
 export const updateAccount = (accountId: string, input: UpdateAccountInput) =>
-  saveAccount(api(`/accounts/${accountId}`, { method: 'PATCH', body: input }));
+  saveAccount(`/${accountId}`, 'PATCH', input);
 
 export const adjustBalance = (accountId: string, input: AdjustBalanceInput) =>
-  saveAccount(api(`/accounts/${accountId}/adjust`, { method: 'POST', body: input }));
+  saveAccount(`/${accountId}/adjust`, 'POST', input);
 
 export const deleteAccount = (accountId: string) =>
   api(`/accounts/${accountId}`, { method: 'DELETE' });
+
+const saveCategory = (path: string, method: 'POST' | 'PATCH', body: object) =>
+  saveTo('categories', 'categoryId', api<Category>(`/categories${path}`, { method, body }));
+
+export const createCategory = (input: CreateCategoryInput) => saveCategory('', 'POST', input);
+
+export const updateCategory = (categoryId: string, input: UpdateCategoryInput) =>
+  saveCategory(`/${categoryId}`, 'PATCH', input);
+
+/** `moveTo`: kategori yang menampung transaksinya. Wajib bila kategorinya masih dipakai. */
+export const deleteCategory = (categoryId: string, moveTo?: string) =>
+  api(`/categories/${categoryId}${moveTo ? `?moveTo=${moveTo}` : ''}`, { method: 'DELETE' });
 
 export const getTransaction = (transactionId: string) => api<Transaction>(`/transactions/${transactionId}`);
 

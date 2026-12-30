@@ -68,7 +68,7 @@ describe('Uang', () => {
     const routes = financeApi([bca]);
     const load = routes['GET /accounts'];
     let isOnline = false;
-    routes['GET /accounts'] = (body, headers) => (isOnline ? load(body, headers) : offline());
+    routes['GET /accounts'] = (...request) => (isOnline ? load(...request) : offline());
     await openMoney(routes);
     expect(await screen.findByText(/Tidak bisa terhubung ke server/)).toBeOnTheScreen();
     expect(screen.queryByText('Mulai dengan akun pertamamu')).toBeNull();
@@ -104,9 +104,9 @@ describe('Tambah akun', () => {
     let isFull = true;
     const routes = financeApi([bca]);
     const create = routes['POST /accounts'];
-    routes['POST /accounts'] = (body, headers) => {
-      sent.push(body);
-      return isFull ? fail(400, 'AMOUNT_TOO_LARGE', 'Nominal terlalu besar') : create(body, headers);
+    routes['POST /accounts'] = (...request) => {
+      sent.push(request[0]);
+      return isFull ? fail(400, 'AMOUNT_TOO_LARGE', 'Nominal terlalu besar') : create(...request);
     };
     await openMoney(routes);
     await userEvent.press(await screen.findByRole('button', { name: 'Tambah akun' }));

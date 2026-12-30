@@ -51,6 +51,23 @@ export function shiftMonth(month: string, count: number): string {
 export function monthCells(month: string): (string | null)[] {
   const first = `${month}-01`;
   const blanks = (utc(first).getUTCDay() + 6) % 7;
-  const length = Number(addDays(`${shiftMonth(month, 1)}-01`, -1).slice(8));
+  const length = Number(monthRange(month).to.slice(8));
   return [...Array<null>(blanks).fill(null), ...Array.from({ length }, (_, day) => addDays(first, day))];
 }
+
+/** Judul kelompok riwayat: "Hari ini, 20 Desember" atau "Sabtu, 19 Desember". */
+export function dayTitle(date: string, today: string): string {
+  const isThisYear = date.slice(0, 4) === today.slice(0, 4);
+  const day = isThisYear ? fullDate(date).replace(/ \d{4}$/, '') : fullDate(date);
+  const name =
+    date === today
+      ? 'Hari ini'
+      : new Intl.DateTimeFormat('id-ID', { weekday: 'long', timeZone: 'UTC' }).format(utc(date));
+  return `${name}, ${day}`;
+}
+
+/** Tanggal pertama dan terakhir sebuah bulan (YYYY-MM). */
+export const monthRange = (month: string) => ({
+  from: `${month}-01`,
+  to: addDays(`${shiftMonth(month, 1)}-01`, -1),
+});

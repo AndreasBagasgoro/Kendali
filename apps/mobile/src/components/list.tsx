@@ -25,14 +25,18 @@ interface RowProps {
   /** `action`: nilainya ajakan, misalnya "Ganti". */
   tone?: 'plain' | 'action' | 'danger';
   isBusy?: boolean;
+  /** Ikon di depan nama. */
+  leadIcon?: IconName;
   /** Untuk nilai yang bisa sangat panjang. */
   maxLines?: number;
 }
 
-export function Row({ name, value, onPress, icon, tone = 'plain', isBusy = false, maxLines }: RowProps) {
+export function Row(props: RowProps) {
+  const { name, value, onPress, icon, tone = 'plain', isBusy = false, leadIcon, maxLines } = props;
   const label = value ? `${name}, ${value}` : name;
   const content = (
     <>
+      {leadIcon && <Icon name={leadIcon} color="#1F3C9A" />}
       <Text
         className={`font-strong text-body ${value === undefined ? 'flex-1' : 'max-w-[60%]'} ${tone === 'danger' ? 'text-danger' : 'text-ink'}`}
       >

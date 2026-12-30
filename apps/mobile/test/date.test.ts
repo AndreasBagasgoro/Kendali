@@ -1,4 +1,4 @@
-import { longDate, monthCells, shiftMonth, shortDate, todayDate } from '../src/lib/date';
+import { dayTitle, longDate, monthCells, shiftMonth, shortDate, todayDate } from '../src/lib/date';
 
 test('hari ini mengikuti zona waktu pengguna', () => {
   const now = new Date('2026-12-31T16:30:00Z');
@@ -29,4 +29,10 @@ test('kalender dimulai hari Senin dan memuat semua tanggal bulan itu', () => {
 test('berpindah bulan melewati pergantian tahun', () => {
   expect(shiftMonth('2027-01', -1)).toBe('2026-12');
   expect(shiftMonth('2026-12', 1)).toBe('2027-01');
+});
+
+test('judul hari memakai nama hari, dan tahun bila bukan tahun ini', () => {
+  expect(dayTitle('2026-12-20', '2026-12-20')).toBe('Hari ini, 20 Desember');
+  expect(dayTitle('2026-12-19', '2026-12-20')).toBe('Sabtu, 19 Desember');
+  expect(dayTitle('2025-12-31', '2026-12-20')).toBe('Rabu, 31 Desember 2025');
 });

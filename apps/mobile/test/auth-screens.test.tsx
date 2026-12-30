@@ -41,7 +41,11 @@ describe('belum masuk', () => {
   });
 
   test('daftar: berhasil langsung membuka Hari ini', async () => {
-    const register = jest.fn(signedIn);
+    const sent: object[] = [];
+    const register = (body: object) => {
+      sent.push(body);
+      return signedIn();
+    };
     await openApp({ 'POST /auth/register': register }, { url: '/register' });
     await type('Nama', 'Budi');
     await type('Email', 'budi@contoh.com');
@@ -49,10 +53,7 @@ describe('belum masuk', () => {
     await press('Daftar');
 
     expect(await screen.findByRole('header', { name: 'Budi' })).toBeOnTheScreen();
-    expect(jest.mocked(register).mock.calls[0]).toEqual([
-      { name: 'Budi', email: 'budi@contoh.com', password: 'rahasia123' },
-      expect.anything(),
-    ]);
+    expect(sent).toEqual([{ name: 'Budi', email: 'budi@contoh.com', password: 'rahasia123' }]);
   });
 
   test('daftar: email terpakai tampil di kolomnya dan isian tidak hilang', async () => {

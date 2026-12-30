@@ -33,8 +33,23 @@ export const transaction = (data: object) => ({
   ...data,
 });
 
+export const category = (categoryId: string, name: string, type: string, icon: string) => ({
+  categoryId,
+  name,
+  type,
+  icon,
+  color: null,
+  isDefault: true,
+});
+export const salary = category(SALARY, 'Gaji', 'income', 'salary');
+export const food = category(FOOD, 'Makan & minum', 'expense', 'food');
+
 /** Server palsu yang mengingat akun, supaya layar diuji sampai data barunya tampil. */
-export function financeApi(accounts: ReturnType<typeof account>[], transactions: object[] = []) {
+export function financeApi(
+  accounts: ReturnType<typeof account>[],
+  transactions: object[] = [],
+  categories = [salary, food],
+) {
   const find = (id: string) => accounts.findIndex(({ accountId }) => accountId === id);
   const change = (id: string, data: object) => {
     accounts[find(id)] = { ...accounts[find(id)], ...data };
@@ -42,11 +57,7 @@ export function financeApi(accounts: ReturnType<typeof account>[], transactions:
   };
   const routes: Routes = {
     'GET /accounts': () => ok([...accounts]),
-    'GET /categories': () =>
-      ok([
-        { categoryId: SALARY, name: 'Gaji', type: 'income', icon: 'salary', color: null, isDefault: true },
-        { categoryId: FOOD, name: 'Makan & minum', type: 'expense', icon: 'food', color: null, isDefault: true },
-      ]),
+    'GET /categories': () => ok([...categories]),
     'GET /transactions': () => ok({ items: transactions, nextCursor: null }),
     'GET /transactions/summary': () => ok({ income: '8500000.00', expense: '3275000.00', adjustment: '0.00' }),
     'POST /accounts': (body) => {

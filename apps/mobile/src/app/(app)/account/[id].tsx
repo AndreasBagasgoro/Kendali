@@ -74,7 +74,12 @@ function AccountDetail({ account }: { account: Account }) {
           onPress={() => router.push({ pathname: '/account/[id]/edit', params: { id: accountId } })}
         />
       </Group>
-      <SectionTitle title="Transaksi" />
+      <SectionTitle
+        title="Transaksi"
+        action={transactions.data?.items.length ? 'Lihat semua' : undefined}
+        actionLabel="Lihat semua transaksi"
+        onAction={() => router.push({ pathname: '/transactions', params: { accountId } })}
+      />
       {accounts.data && categories.data && transactions.data && today ? (
         <View>
           <TransactionList

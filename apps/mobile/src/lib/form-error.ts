@@ -6,6 +6,7 @@ export type FormErrors = Partial<Record<string, string>>;
 const fieldOf: Record<string, string> = {
   EMAIL_TAKEN: 'email',
   WRONG_PASSWORD: 'oldPassword',
+  CATEGORY_EXISTS: 'name',
 };
 
 export function formError(error: unknown): FormErrors {

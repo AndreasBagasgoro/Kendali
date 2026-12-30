@@ -1,5 +1,5 @@
 type Reply = { status?: number; body?: unknown };
-type Handler = (body: any, headers: Record<string, string>) => Reply | Promise<Reply>;
+type Handler = (body: any, headers: Record<string, string>, query: Record<string, string>) => Reply | Promise<Reply>;
 
 export const ok = (data: unknown): Reply => ({ status: 200, body: { success: true, data } });
 export const fail = (status: number, code: string, message = code): Reply => ({
@@ -21,6 +21,7 @@ export function fakeApi(routes: Record<string, Handler>) {
     const { status = 200, body } = await handler(
       init.body ? JSON.parse(init.body as string) : undefined,
       init.headers as Record<string, string>,
+      Object.fromEntries(new URL(url).searchParams),
     );
     return {
       ok: status < 400,

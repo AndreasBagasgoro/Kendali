@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useSession } from '../stores/session';
 import { getProfile, getSignInMethods } from './account';
@@ -36,6 +36,27 @@ export const useTransactions = (filter: TransactionFilter) =>
     queryFn: () => getTransactions(filter),
     enabled: useIsSignedIn(),
   });
+
+/** Riwayat per halaman, terbaru lebih dulu. `loadMore` dipanggil saat daftar digulir sampai bawah. */
+export function useHistory(filter: TransactionFilter) {
+  const queryKey = [FINANCE, 'history', filter];
+  const history = useInfiniteQuery({
+    queryKey,
+    queryFn: ({ pageParam }) => getTransactions({ ...filter, cursor: pageParam }),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (page) => page.nextCursor ?? undefined,
+    enabled: useIsSignedIn(),
+  });
+
+  async function loadMore() {
+    // Halaman yang gagal hanya diulang lewat tombolnya, bukan terus-menerus selama digulir.
+    if (!history.hasNextPage || history.isFetchingNextPage || history.isFetchNextPageError) return;
+    // Daftar hanya memberi tahu sekali, jadi penyegaran yang sedang berjalan ditunggu, bukan dilewati.
+    if (queryClient.isFetching({ queryKey, exact: true })) await history.refetch({ cancelRefetch: false });
+    await history.fetchNextPage({ cancelRefetch: false });
+  }
+  return { history, loadMore };
+}
 
 /** Untuk mengisi formulir, jadi selalu dimuat baru dan tidak diambil dari simpanan. */
 export const useTransaction = (transactionId: string) =>

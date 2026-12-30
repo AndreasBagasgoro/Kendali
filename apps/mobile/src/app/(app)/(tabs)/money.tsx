@@ -113,7 +113,12 @@ export default function Money() {
             </Group>
           )}
           <View>
-            <SectionTitle title="Transaksi terakhir" />
+            <SectionTitle
+              title="Transaksi terakhir"
+              action={transactions.data.items.length > 0 ? 'Lihat semua' : undefined}
+              actionLabel="Lihat semua transaksi"
+              onAction={() => router.push('/transactions')}
+            />
             <TransactionList
               transactions={transactions.data.items}
               accounts={accounts.data}

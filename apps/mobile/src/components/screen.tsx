@@ -44,6 +44,24 @@ export function Screen({ header, children, hasTabBar = false, isDense = false }:
   );
 }
 
+/** Untuk daftar panjang: `children` adalah daftar yang menggulir sendiri di dalam lembar terang. */
+export function ListScreen({ header, children }: { header: ReactNode; children: ReactNode }) {
+  const insets = useSafeAreaInsets();
+  return (
+    <View className="flex-1 bg-[#144777]">
+      <Gradient name="background" />
+      <Glow />
+      <View className="px-5" style={{ paddingTop: insets.top + 12 }}>
+        {header}
+      </View>
+      <View className="flex-1 overflow-hidden rounded-t-[36px]">
+        <Gradient name="sheet" />
+        {children}
+      </View>
+    </View>
+  );
+}
+
 /** Judul di tengah dengan tombol kembali. `isTight` bila masih ada isian di bawahnya. */
 export function BackHeader({ title, isTight = false }: { title: string; isTight?: boolean }) {
   const router = useRouter();

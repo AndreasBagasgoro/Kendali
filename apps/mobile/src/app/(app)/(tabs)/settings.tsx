@@ -81,6 +81,10 @@ export default function Settings() {
         </Group>
       )}
 
+      <Group title="Keuangan">
+        <Row name="Kategori" icon="next" onPress={() => router.push('/categories')} />
+      </Group>
+
       {methods.data && (
         <>
           <ErrorMessage message={googleError} />

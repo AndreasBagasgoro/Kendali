@@ -1,10 +1,8 @@
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { addDays, fullDate, monthCells, shiftMonth } from '@/lib/date';
-import { Button } from './button';
 import { Gradient } from './gradients';
 import { Icon } from './icons';
-import { Sheet } from './sheet';
 
 /** Batas paling awal yang diterima API. */
 const FIRST_MONTH = '2000-01';
@@ -37,7 +35,8 @@ function MonthButton({ icon, label, isDisabled, onPress }: {
   );
 }
 
-function Calendar({ value, today, onSelect }: CalendarProps) {
+/** Kalender untuk memilih satu tanggal, paling lambat hari ini. */
+export function Calendar({ value, today, onSelect }: CalendarProps) {
   const [month, setMonth] = useState(value.slice(0, 7));
   const shortcuts = [
     { label: 'Hari ini', date: today },
@@ -122,20 +121,5 @@ function Calendar({ value, today, onSelect }: CalendarProps) {
         })}
       </View>
     </>
-  );
-}
-
-interface CalendarSheetProps extends CalendarProps {
-  isOpen: boolean;
-  onClose: () => void;
-}
-
-export function CalendarSheet({ isOpen, onClose, ...calendar }: CalendarSheetProps) {
-  return (
-    <Sheet isOpen={isOpen} onClose={onClose}>
-      {/* Kalender dibuat ulang setiap dibuka, jadi selalu mulai dari bulan tanggal terpilih. */}
-      <Calendar {...calendar} />
-      <Button variant="secondary" title="Batal" onPress={onClose} />
-    </Sheet>
   );
 }
