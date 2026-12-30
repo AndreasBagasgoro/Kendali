@@ -10,13 +10,14 @@ type Method = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
 /** Pengguna baru beserta cara memanggil API atas namanya. */
 export async function newUser(app: FastifyInstance, email = 'budi@x.com') {
   const { userId } = await createNewUser({ email, name: 'Budi' });
-  const token = jwt.sign({ sub: userId }, process.env.JWT_SECRET!, { expiresIn: '15m' });
+  // Dibuat di setiap panggilan, karena beberapa tes memajukan jam lebih dari masa berlakunya.
+  const token = () => jwt.sign({ sub: userId }, process.env.JWT_SECRET!, { expiresIn: '15m' });
 
   async function call(method: Method, path: string, payload?: object) {
     const res = await app.inject({
       method,
       url: `/api/v1${path}`,
-      headers: { authorization: `Bearer ${token}` },
+      headers: { authorization: `Bearer ${token()}` },
       ...(payload && { payload }),
     });
     const body = res.json();
