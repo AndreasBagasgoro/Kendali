@@ -1,30 +1,6 @@
 import { z } from 'zod';
+import { bodyError, choice, emptyChanges, hasChanges, id, name, unionError } from './fields';
 import { balanceSchema, feeSchema, moneySchema } from './money';
-
-const bodyError = {
-  required_error: 'Data wajib diisi',
-  invalid_type_error: 'Format data tidak valid',
-};
-
-const name = z
-  .string({ required_error: 'Nama wajib diisi', invalid_type_error: 'Nama harus berupa teks' })
-  .trim()
-  .min(1, 'Nama wajib diisi')
-  .max(100, 'Nama maksimal 100 karakter');
-
-/** Huruf kecil, supaya dua penulisan UUID yang sama tidak dianggap berbeda. */
-const id = (label: string) =>
-  z
-    .string({ required_error: `${label} wajib dipilih`, invalid_type_error: `${label} tidak valid` })
-    .min(1, `${label} wajib dipilih`)
-    .uuid(`${label} tidak valid`)
-    .toLowerCase();
-
-const choice = <U extends string, T extends [U, ...U[]]>(label: string, values: T) =>
-  z.enum(values, { errorMap: () => ({ message: `${label} tidak dikenal` }) });
-
-const hasChanges = (data: object) => Object.keys(data).length > 0;
-const emptyChanges = 'Isi minimal satu data yang ingin diubah';
 
 function isRealDate(value: string): boolean {
   const date = new Date(`${value}T00:00:00Z`);
@@ -121,16 +97,7 @@ export const transactionInputSchema = z
         feeAmount: feeSchema.default('0'),
       }),
     ],
-    {
-      errorMap: (issue, context) => ({
-        message:
-          issue.code === 'invalid_union_discriminator'
-            ? 'Jenis transaksi tidak dikenal'
-            : context.data === undefined
-              ? bodyError.required_error
-              : bodyError.invalid_type_error,
-      }),
-    },
+    { errorMap: unionError('Jenis transaksi tidak dikenal') },
   )
   .refine((data) => data.type !== 'transfer' || data.accountId !== data.toAccountId, {
     message: 'Akun tujuan harus berbeda dari akun asal',
