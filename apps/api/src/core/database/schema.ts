@@ -17,6 +17,7 @@ export * from '../../modules/goal/schema/goal_contribute.schema';
 
 // Habit
 export * from '../../modules/habit/schema/habits.schema';
+export * from '../../modules/habit/schema/habit_schedule.schema';
 export * from '../../modules/habit/schema/habit_log.schema';
 
 

@@ -7,6 +7,7 @@ import {
   budgetsTable,
   categoriesTable,
   habitLogsTable,
+  habitSchedulesTable,
   habitsTable,
   recurringTransactionsTable,
   transactionsTable,
@@ -16,6 +17,7 @@ import { resetDb } from './db';
 
 const UNIQUE_VIOLATION = '23505';
 const FOREIGN_KEY_VIOLATION = '23503';
+const CHECK_VIOLATION = '23514';
 
 async function createUser(email = 'budi@x.com') {
   const [user] = await db
@@ -68,17 +70,6 @@ describe('metode login', () => {
     const query = db.insert(AuthTable).values({ userId, provider: 'password' });
     expect(await pgErrorCode(query)).toBe(UNIQUE_VIOLATION);
   });
-});
-
-it('menolak dua log habit pada tanggal yang sama', async () => {
-  const userId = await createUser();
-  const [habit] = await db
-    .insert(habitsTable)
-    .values({ userId, name: 'Olahraga', frequencyType: 'daily' })
-    .returning();
-  const log = { userId, habitId: habit.habitId, logDate: '2026-12-27', status: 'done' as const };
-  await db.insert(habitLogsTable).values(log);
-  expect(await pgErrorCode(db.insert(habitLogsTable).values(log))).toBe(UNIQUE_VIOLATION);
 });
 
 it('menolak dua anggaran untuk kategori dan periode yang sama', async () => {
@@ -148,8 +139,6 @@ it('transaksi berulang tersimpan dan aktif secara bawaan', async () => {
 });
 
 describe('keuangan inti', () => {
-  const CHECK_VIOLATION = '23514';
-
   async function createAccount(userId: string) {
     const [account] = await db
       .insert(accountsTable)
@@ -227,5 +216,82 @@ describe('keuangan inti', () => {
       await db.update(transactionsTable).set({ note: 'kopi' }).returning(),
     ];
     for (const [row] of updated) expect(row.updatedAt.getTime()).toBeGreaterThan(old.getTime());
+  });
+});
+
+describe('habit', () => {
+  async function createHabit(userId: string, clientRequestId?: string) {
+    const [habit] = await db
+      .insert(habitsTable)
+      .values({ userId, name: 'Olahraga', icon: 'exercise', clientRequestId })
+      .returning();
+    return { userId, habitId: habit.habitId };
+  }
+
+  /** Mencoba menyimpan sebuah jadwal; hasilnya kode error, atau undefined bila diterima. */
+  async function trySchedule(values: Partial<typeof habitSchedulesTable.$inferInsert>) {
+    const habit = await createHabit(await createUser());
+    const query = db.insert(habitSchedulesTable).values({ ...habit, startsOn: '2026-12-01', ...values });
+    return pgErrorCode(query);
+  }
+
+  it('menolak dua log pada tanggal yang sama', async () => {
+    const habit = await createHabit(await createUser());
+    const log = { ...habit, logDate: '2026-12-27', status: 'done' as const };
+    await db.insert(habitLogsTable).values(log);
+    expect(await pgErrorCode(db.insert(habitLogsTable).values(log))).toBe(UNIQUE_VIOLATION);
+  });
+
+  it('clientRequestId unik per pengguna, dan boleh kosong berkali-kali', async () => {
+    const [a, b] = [await createUser('a@x.com'), await createUser('b@x.com')];
+    const clientRequestId = crypto.randomUUID();
+    await createHabit(a);
+    await createHabit(a);
+    await createHabit(a, clientRequestId);
+    await createHabit(b, clientRequestId);
+    expect(await pgErrorCode(createHabit(a, clientRequestId))).toBe(UNIQUE_VIOLATION);
+  });
+
+  it.each([
+    ['hari tertentu', { days: [1, 3, 5] }],
+    ['setiap hari', { days: [1, 2, 3, 4, 5, 6, 7] }],
+    ['6 kali seminggu', { timesPerWeek: 6 }],
+    ['berlaku satu hari', { days: [1], endsOn: '2026-12-01' }],
+  ])('menerima jadwal %s', async (_, values) => {
+    expect(await trySchedule(values)).toBeUndefined();
+  });
+
+  it.each([
+    ['tanpa hari maupun jumlah', {}],
+    ['berisi hari dan jumlah sekaligus', { days: [1], timesPerWeek: 3 }],
+    ['0 kali seminggu', { timesPerWeek: 0 }],
+    ['7 kali seminggu', { timesPerWeek: 7 }],
+    ['tanpa satu hari pun', { days: [] }],
+    ['dengan hari di luar 1 sampai 7', { days: [1, 8] }],
+    ['yang berakhir sebelum mulai', { days: [1], endsOn: '2026-11-30' }],
+  ])('menolak jadwal %s', async (_, values) => {
+    expect(await trySchedule(values)).toBe(CHECK_VIOLATION);
+  });
+
+  it('hanya satu jadwal yang sedang berlaku per habit', async () => {
+    const habit = await createHabit(await createUser());
+    const add = (startsOn: string, endsOn?: string) =>
+      pgErrorCode(db.insert(habitSchedulesTable).values({ ...habit, startsOn, endsOn, days: [1] }));
+    expect(await add('2026-12-01', '2026-12-09')).toBeUndefined();
+    expect(await add('2026-12-10', '2026-12-19')).toBeUndefined();
+    expect(await add('2026-12-20')).toBeUndefined();
+    expect(await add('2026-12-25')).toBe(UNIQUE_VIOLATION);
+  });
+
+  it('menghapus habit ikut menghapus jadwalnya, dan updated_at berubah otomatis', async () => {
+    const habit = await createHabit(await createUser());
+    await db.insert(habitSchedulesTable).values({ ...habit, startsOn: '2026-12-01', days: [1] });
+    const old = new Date('2020-01-01T00:00:00Z');
+    await db.update(habitsTable).set({ updatedAt: old });
+    const [updated] = await db.update(habitsTable).set({ name: 'Lari' }).returning();
+    expect(updated.updatedAt.getTime()).toBeGreaterThan(old.getTime());
+
+    await db.delete(habitsTable);
+    expect(await db.$count(habitSchedulesTable)).toBe(0);
   });
 });

@@ -232,7 +232,7 @@ sisa hari ini  = jatah hari ini − belanja hari ini
 
 | ID | Prioritas | Persyaratan | Kriteria penerimaan |
 |---|---|---|---|
-| HB-1 | P0 | Habit harian, mingguan, atau hari tertentu | Hari di luar jadwal tidak dihitung terlewat |
+| HB-1 | P0 | Habit harian, hari tertentu, atau beberapa kali seminggu | Hari di luar jadwal tidak dihitung terlewat; perubahan jadwal berlaku mulai hari itu |
 | HB-2 | P0 | Check-in selesai atau dilewati, dan bisa dibatalkan | Maksimal satu log per habit per hari menurut zona waktu pengguna |
 | HB-3 | P0 | Streak dan konsistensi | Hari yang dilewati tidak menambah maupun memutus streak; hari terlewat memutusnya |
 | HB-4 | P0 | Arsipkan habit | Riwayat tetap tersimpan |
@@ -301,6 +301,7 @@ Mulai dengan menghitung langsung dari data sumber. Tabel snapshot baru dipakai b
 | Tambah jenis transaksi `debt_in`, `debt_out`, `adjustment_in`, `adjustment_out` | Mengubah saldo tanpa menjadi pemasukan atau pengeluaran |
 | `transactions.account_id` boleh kosong, hanya untuk pengeluaran yang dibayarkan teman dan utang/piutang yang diikhlaskan | Kejadian itu tidak menyentuh akun mana pun |
 | Tabel baru `contacts`, `debts`, `debt_payments`, `split_bills`, `split_participants` | Utang-piutang dan split bill |
+| Tabel baru `habit_schedules` berisi jadwal habit dan masa berlakunya, menggantikan `frequency_type` dan `target_days` | Mengubah jadwal tidak mengubah penilaian hari yang sudah lewat |
 | Tabel baru `habit_goal_links` dan `savings_pledges` | Habit yang menabung |
 | Pengaturan periode, tanggal gajian, dan akun yang diikutkan; rencana tabungan per target | Aman dibelanjakan |
 | Ekspor skema `recurring_transactions` dan tambahkan primary key | Saat ini tidak ikut migrasi |
