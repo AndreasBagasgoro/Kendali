@@ -16,6 +16,7 @@ const name = z
 const id = (label: string) =>
   z
     .string({ required_error: `${label} wajib dipilih`, invalid_type_error: `${label} tidak valid` })
+    .min(1, `${label} wajib dipilih`)
     .uuid(`${label} tidak valid`)
     .toLowerCase();
 

@@ -1,3 +1,4 @@
+import { useRouter } from 'expo-router';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -10,13 +11,14 @@ const tabs: Record<string, { label: string; icon: IconName }> = {
   settings: { label: 'Pengaturan', icon: 'settings' },
 };
 
-/** Bilah melayang berbentuk pil. */
+/** Bilah melayang berbentuk pil, dengan tombol catat di kanannya. */
 export function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
+  const router = useRouter();
   return (
     <View
       pointerEvents="box-none"
-      className="absolute inset-x-0 items-center"
+      className="absolute inset-x-0 flex-row items-center justify-center gap-2"
       style={{ bottom: Math.max(insets.bottom, 12) + 12 }}
     >
       <View
@@ -48,7 +50,7 @@ export function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
               {isActive && <Gradient name="action" radius={999} />}
               <Icon name={tab.icon} color={isActive ? '#FFFFFF' : '#0F2544'} />
               <Text
-                maxFontSizeMultiplier={1.4}
+                maxFontSizeMultiplier={1.2}
                 className={`font-strong text-tab ${isActive ? 'text-white' : 'text-ink'}`}
               >
                 {tab.label}
@@ -57,6 +59,16 @@ export function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
           );
         })}
       </View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Catat transaksi"
+        onPress={() => router.push('/transaction/new')}
+        className="h-16 w-16 items-center justify-center rounded-full border border-white active:opacity-80"
+        style={{ boxShadow: '0 10px 24px -6px rgba(11,42,85,0.28)' }}
+      >
+        <Gradient name="action" radius={999} />
+        <Icon name="plus" color="#FFFFFF" />
+      </Pressable>
     </View>
   );
 }

@@ -4,63 +4,8 @@ import { todayDate } from '../src/lib/date';
 import { refreshFinance } from '../src/lib/finance';
 import { queryClient } from '../src/lib/query-client';
 import { fail, offline, ok } from './fake-api';
+import { BCA, bca, financeApi, GOPAY, gopay, transaction } from './finance-api';
 import { openApp, press, resetApp, type, type Routes } from './open-app';
-
-const BCA = 'aaaaaaaa-0000-4000-8000-000000000001';
-const GOPAY = 'aaaaaaaa-0000-4000-8000-000000000002';
-const FOOD = 'cccccccc-0000-4000-8000-000000000001';
-
-const account = (accountId: string, name: string, type: string, currentBalance: string, isArchived = false) => ({
-  accountId,
-  name,
-  type,
-  initialBalance: '0.00',
-  currentBalance,
-  currency: 'IDR',
-  isArchived,
-});
-const bca = account(BCA, 'BCA', 'bank', '11750000.00');
-const gopay = account(GOPAY, 'GoPay', 'ewallet', '430500.50');
-
-const transaction = (data: object) => ({
-  transactionId: 'dddddddd-0000-4000-8000-000000000001',
-  type: 'expense',
-  accountId: BCA,
-  counterpartAccountId: null,
-  categoryId: FOOD,
-  amount: '27000.00',
-  feeAmount: '0.00',
-  note: null,
-  txDate: todayDate('Asia/Jakarta'),
-  ...data,
-});
-
-/** Server palsu yang mengingat akun, supaya layar diuji sampai data barunya tampil. */
-function financeApi(accounts: ReturnType<typeof account>[], transactions: object[] = []) {
-  const find = (id: string) => accounts.findIndex(({ accountId }) => accountId === id);
-  const change = (id: string, data: object) => {
-    accounts[find(id)] = { ...accounts[find(id)], ...data };
-    return ok(accounts[find(id)]);
-  };
-  const routes: Routes = {
-    'GET /accounts': () => ok([...accounts]),
-    'GET /categories': () =>
-      ok([{ categoryId: FOOD, name: 'Makan & minum', type: 'expense', icon: 'food', color: null, isDefault: true }]),
-    'GET /transactions': () => ok({ items: transactions, nextCursor: null }),
-    'GET /transactions/summary': () => ok({ income: '8500000.00', expense: '3275000.00', adjustment: '0.00' }),
-    'POST /accounts': (body) => {
-      accounts.push(account(GOPAY, body.name, body.type, body.initialBalance));
-      return ok(accounts.at(-1));
-    },
-    [`PATCH /accounts/${BCA}`]: (body) => change(BCA, body),
-    [`DELETE /accounts/${BCA}`]: () => {
-      accounts.splice(find(BCA), 1);
-      return ok({ message: 'Akun dihapus' });
-    },
-    [`POST /accounts/${BCA}/adjust`]: (body) => change(BCA, { currentBalance: body.actualBalance }),
-  };
-  return routes;
-}
 
 const openMoney = (routes: Routes) => openApp(routes, { session: true, url: '/money' });
 const openBca = async (routes: Routes) => {
@@ -174,7 +119,7 @@ describe('Tambah akun', () => {
     await userEvent.press(screen.getByRole('radio', { name: 'Dompet digital' }));
     await userEvent.clear(screen.getByLabelText('Saldo saat ini'));
     await type('Saldo saat ini', '1500000');
-    expect(screen.getByLabelText('Saldo saat ini')).toHaveDisplayValue('1.500.000');
+    expect(screen.getByLabelText('Saldo saat ini')).toHaveDisplayValue('Rp1.500.000');
     await press('Simpan akun');
     expect(await screen.findByText('Nominal terlalu besar')).toBeOnTheScreen();
 

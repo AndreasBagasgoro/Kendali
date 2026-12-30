@@ -1,11 +1,14 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import type {
   AccountType,
   AdjustBalanceInput,
   CategoryIcon,
   CreateAccountInput,
+  TransactionInput,
   UpdateAccountInput,
 } from '@kendali/shared-schema';
-import { api } from './api';
+import { api, ApiError } from './api';
+import { subtractMoney } from './money';
 import { queryClient } from './query-client';
 
 export interface Account {
@@ -81,3 +84,66 @@ export const adjustBalance = (accountId: string, input: AdjustBalanceInput) =>
 
 export const deleteAccount = (accountId: string) =>
   api(`/accounts/${accountId}`, { method: 'DELETE' });
+
+export const getTransaction = (transactionId: string) => api<Transaction>(`/transactions/${transactionId}`);
+
+const isSameMoney = (one: string, other: string) => subtractMoney(one, other) === '0.00';
+
+/** Apakah transaksi yang tersimpan sama dengan isian pengguna. */
+function isSaved(saved: Transaction, input: TransactionInput): boolean {
+  const target =
+    input.type === 'transfer'
+      ? { type: 'transfer_out', category: null, to: input.toAccountId, fee: input.feeAmount }
+      : { type: input.type, category: input.categoryId, to: null, fee: '0' };
+  return (
+    saved.type === target.type &&
+    saved.categoryId === target.category &&
+    saved.counterpartAccountId === target.to &&
+    saved.accountId === input.accountId &&
+    saved.txDate === input.txDate &&
+    saved.note === input.note &&
+    isSameMoney(saved.feeAmount, target.fee) &&
+    isSameMoney(saved.amount, input.amount)
+  );
+}
+
+/** Kode acak berbentuk UUID v4. Hanya penanda kiriman ulang, bukan rahasia. */
+export const newRequestId = () =>
+  'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (letter) => {
+    const random = Math.floor(Math.random() * 16);
+    return (letter === 'x' ? random : (random % 4) + 8).toString(16);
+  });
+
+/** Aman diulang dengan `clientRequestId` yang sama: transaksinya tetap satu. */
+export async function createTransaction(input: TransactionInput, clientRequestId: string): Promise<void> {
+  const send = () => api<Transaction>('/transactions', { method: 'POST', body: { ...input, clientRequestId } });
+  const saved = await send();
+  if (!isSaved(saved, input)) {
+    // Kiriman sebelumnya ternyata tersimpan, tetapi isiannya sudah diubah sejak itu.
+    await deleteTransaction(saved.transactionId);
+    await send();
+  }
+  await rememberAccount(input.accountId);
+  void refreshFinance();
+}
+
+export async function updateTransaction(transactionId: string, input: TransactionInput): Promise<void> {
+  await api(`/transactions/${transactionId}`, { method: 'PUT', body: input });
+  void refreshFinance();
+}
+
+export async function deleteTransaction(transactionId: string): Promise<void> {
+  try {
+    await api(`/transactions/${transactionId}`, { method: 'DELETE' });
+  } catch (error) {
+    // Sudah terhapus, misalnya oleh percobaan sebelumnya yang balasannya tidak sampai.
+    if (!(error instanceof ApiError) || error.code !== 'TRANSACTION_NOT_FOUND') throw error;
+  }
+  void refreshFinance();
+}
+
+const LAST_ACCOUNT = 'kendali.last-account';
+
+/** Akun yang terakhir dipakai mencatat. Hanya kemudahan, jadi kegagalan penyimpanan diabaikan. */
+export const getLastAccount = () => AsyncStorage.getItem(LAST_ACCOUNT).catch(() => null);
+const rememberAccount = (accountId: string) => AsyncStorage.setItem(LAST_ACCOUNT, accountId).catch(() => undefined);

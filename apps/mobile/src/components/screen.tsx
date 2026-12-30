@@ -44,11 +44,11 @@ export function Screen({ header, children, hasTabBar = false, isDense = false }:
   );
 }
 
-/** Judul di tengah dengan tombol kembali. */
-export function BackHeader({ title }: { title: string }) {
+/** Judul di tengah dengan tombol kembali. `isTight` bila masih ada isian di bawahnya. */
+export function BackHeader({ title, isTight = false }: { title: string; isTight?: boolean }) {
   const router = useRouter();
   return (
-    <View className="flex-row items-center gap-2 pb-6">
+    <View className={`flex-row items-center gap-2 ${isTight ? 'pb-3' : 'pb-6'}`}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Kembali"

@@ -1,0 +1,141 @@
+import { useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
+import { addDays, fullDate, monthCells, shiftMonth } from '@/lib/date';
+import { Button } from './button';
+import { Gradient } from './gradients';
+import { Icon } from './icons';
+import { Sheet } from './sheet';
+
+/** Batas paling awal yang diterima API. */
+const FIRST_MONTH = '2000-01';
+const weekdays = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+
+interface CalendarProps {
+  value: string;
+  /** Tanggal terakhir yang bisa dipilih. */
+  today: string;
+  onSelect: (date: string) => void;
+}
+
+function MonthButton({ icon, label, isDisabled, onPress }: {
+  icon: 'prev' | 'next';
+  label: string;
+  isDisabled: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: isDisabled }}
+      disabled={isDisabled}
+      onPress={onPress}
+      className={`h-11 w-11 items-center justify-center active:opacity-60 ${isDisabled ? 'opacity-30' : ''}`}
+    >
+      <Icon name={icon} color="#0F2544" />
+    </Pressable>
+  );
+}
+
+function Calendar({ value, today, onSelect }: CalendarProps) {
+  const [month, setMonth] = useState(value.slice(0, 7));
+  const shortcuts = [
+    { label: 'Hari ini', date: today },
+    { label: 'Kemarin', date: addDays(today, -1) },
+  ];
+  return (
+    <>
+      <View className="flex-row items-center">
+        <MonthButton
+          icon="prev"
+          label="Bulan sebelumnya"
+          isDisabled={month <= FIRST_MONTH}
+          onPress={() => setMonth(shiftMonth(month, -1))}
+        />
+        <Text
+          accessibilityRole="header"
+          accessibilityLiveRegion="polite"
+          className="flex-1 text-center font-strong text-heading text-ink"
+        >
+          {fullDate(`${month}-01`).replace(/^\d+ /, '')}
+        </Text>
+        <MonthButton
+          icon="next"
+          label="Bulan berikutnya"
+          isDisabled={month >= today.slice(0, 7)}
+          onPress={() => setMonth(shiftMonth(month, 1))}
+        />
+      </View>
+      <View>
+        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" className="flex-row pb-1">
+          {weekdays.map((day) => (
+            <Text key={day} maxFontSizeMultiplier={1.3} className="flex-1 text-center font-strong text-tab text-ink-soft">
+              {day}
+            </Text>
+          ))}
+        </View>
+        <View className="flex-row flex-wrap">
+          {monthCells(month).map((date, index) => {
+            if (!date) return <View key={index} className="h-11 w-[14.28%]" />;
+            const isSelected = date === value;
+            const isFuture = date > today;
+            return (
+              <Pressable
+                key={date}
+                testID={date}
+                accessibilityRole="button"
+                accessibilityLabel={fullDate(date)}
+                accessibilityState={{ selected: isSelected, disabled: isFuture }}
+                disabled={isFuture}
+                onPress={() => onSelect(date)}
+                className="h-11 w-[14.28%] items-center justify-center active:opacity-60"
+              >
+                <View className="h-11 w-11 items-center justify-center">
+                  {isSelected && <Gradient name="action" radius={999} />}
+                  <Text
+                    maxFontSizeMultiplier={1.5}
+                    className={`font-strong text-body ${isSelected ? 'text-white' : isFuture ? 'text-ink-soft/50' : 'text-ink'}`}
+                  >
+                    {Number(date.slice(8))}
+                  </Text>
+                </View>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+      <View className="flex-row flex-wrap gap-2">
+        {shortcuts.map(({ label, date }) => {
+          const isSelected = date === value;
+          return (
+            <Pressable
+              key={label}
+              accessibilityRole="button"
+              accessibilityLabel={label}
+              accessibilityState={{ selected: isSelected }}
+              onPress={() => onSelect(date)}
+              className={`min-h-11 justify-center rounded-full border px-4 py-1 active:opacity-80 ${isSelected ? 'border-link bg-link' : 'border-line bg-white/70'}`}
+            >
+              <Text className={`font-strong text-note ${isSelected ? 'text-white' : 'text-ink'}`}>{label}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </>
+  );
+}
+
+interface CalendarSheetProps extends CalendarProps {
+  isOpen: boolean;
+  onClose: () => void;
+}
+
+export function CalendarSheet({ isOpen, onClose, ...calendar }: CalendarSheetProps) {
+  return (
+    <Sheet isOpen={isOpen} onClose={onClose}>
+      {/* Kalender dibuat ulang setiap dibuka, jadi selalu mulai dari bulan tanggal terpilih. */}
+      <Calendar {...calendar} />
+      <Button variant="secondary" title="Batal" onPress={onClose} />
+    </Sheet>
+  );
+}

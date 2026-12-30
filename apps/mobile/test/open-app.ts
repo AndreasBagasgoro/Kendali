@@ -39,6 +39,7 @@ export const type = (label: string, text: string) => userEvent.type(screen.getBy
 
 /** Setiap tes dimulai dari aplikasi yang baru dipasang ulang, tanpa sesi. */
 export async function resetApp() {
+  await AsyncStorage.clear();
   await AsyncStorage.setItem('kendali.installed', '1');
   await secureSession.clear();
   queryClient.clear();

@@ -109,6 +109,7 @@ describe('transaksi', () => {
 
   it('kategori wajib dipilih', () => {
     expect(message(transactionInputSchema, { ...expense, categoryId: undefined })).toBe('Kategori wajib dipilih');
+    expect(message(transactionInputSchema, { ...expense, categoryId: '' })).toBe('Kategori wajib dipilih');
   });
 
   it('catatan maksimal 500 karakter; catatan kosong disimpan sebagai null', () => {

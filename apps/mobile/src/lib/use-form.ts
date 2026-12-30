@@ -36,15 +36,24 @@ export function useForm<S extends z.ZodTypeAny, K extends string>(
   const [values, setValues] = useState(initial);
   const { errors, setErrors, isBusy, run } = useAction();
 
+  /** Mengubah beberapa isian sekaligus; pesan kesalahannya ikut hilang. */
+  function change(changes: Partial<Record<K, string>>) {
+    setValues((current) => ({ ...current, ...changes }));
+    setErrors((current) =>
+      Object.fromEntries(Object.entries(current).filter(([name]) => !(name in changes))),
+    );
+  }
+
   return {
     values,
+    change,
     errors,
     isBusy,
     run,
     field: (name: K) => ({
       value: values[name],
       error: errors[name],
-      onChangeText: (value: string) => setValues((current) => ({ ...current, [name]: value })),
+      onChangeText: (value: string) => change({ [name]: value } as Partial<Record<K, string>>),
     }),
     async submit() {
       const { data, errors: invalid } = validate(schema, values);

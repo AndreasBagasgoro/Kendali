@@ -1,3 +1,4 @@
+import { useRouter } from 'expo-router';
 import { Text } from 'react-native';
 import { shortDate } from '@/lib/date';
 import type { Account, Category, Transaction } from '@/lib/finance';
@@ -16,6 +17,7 @@ interface TransactionListProps {
 const incoming: Transaction['type'][] = ['income', 'transfer_in', 'adjustment_in'];
 
 export function TransactionList({ transactions, accounts, categories, today }: TransactionListProps) {
+  const router = useRouter();
   if (transactions.length === 0) {
     return (
       <Text className="font-regular text-body text-ink-soft">
@@ -69,6 +71,7 @@ export function TransactionList({ transactions, accounts, categories, today }: T
         detail={detail.filter(Boolean).join(', ')}
         amount={formatMoney(isIncoming ? item.amount : `-${item.amount}`).replace(/^Rp/, '+Rp')}
         isIncome={isIncoming}
+        onPress={() => router.push({ pathname: '/transaction/[id]', params: { id: item.transactionId } })}
       />
     );
   });

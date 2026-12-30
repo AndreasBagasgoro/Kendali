@@ -8,12 +8,18 @@ interface TextFieldProps extends Omit<TextInputProps, 'secureTextEntry'> {
   error?: string;
   hint?: string;
   isPassword?: boolean;
-  /** Teks tetap di depan isian, misalnya "Rp". */
-  prefix?: string;
   ref?: Ref<TextInputInstance>;
 }
 
-export function TextField({ label, error, hint, isPassword = false, prefix, ...input }: TextFieldProps) {
+export function FieldError({ message }: { message: string }) {
+  return (
+    <Text accessibilityRole="alert" accessibilityLiveRegion="polite" className="font-strong text-note text-danger">
+      {message}
+    </Text>
+  );
+}
+
+export function TextField({ label, error, hint, isPassword = false, ...input }: TextFieldProps) {
   const [isHidden, setHidden] = useState(true);
   const [isFocused, setFocused] = useState(false);
   const isInvalid = error !== undefined;
@@ -26,7 +32,6 @@ export function TextField({ label, error, hint, isPassword = false, prefix, ...i
         className={`min-h-[54px] flex-row items-center rounded-[18px] bg-white/80 pl-[18px] pr-1.5 ${border}`}
         style={{ borderWidth: isInvalid || isFocused ? 1.5 : 1 }}
       >
-        {prefix && <Text className="font-regular text-[16px] text-ink">{prefix}</Text>}
         <TextInput
           accessibilityLabel={label}
           accessibilityHint={error || hint}
@@ -51,9 +56,7 @@ export function TextField({ label, error, hint, isPassword = false, prefix, ...i
         )}
       </View>
       {error ? (
-        <Text accessibilityRole="alert" accessibilityLiveRegion="polite" className="font-strong text-note text-danger">
-          {error}
-        </Text>
+        <FieldError message={error} />
       ) : (
         hint && <Text className="font-regular text-note text-ink-soft">{hint}</Text>
       )}

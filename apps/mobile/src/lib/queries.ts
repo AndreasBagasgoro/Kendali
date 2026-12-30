@@ -8,7 +8,9 @@ import {
   FINANCE,
   getAccounts,
   getCategories,
+  getLastAccount,
   getSummary,
+  getTransaction,
   getTransactions,
   type TransactionFilter,
 } from './finance';
@@ -34,6 +36,18 @@ export const useTransactions = (filter: TransactionFilter) =>
     queryFn: () => getTransactions(filter),
     enabled: useIsSignedIn(),
   });
+
+/** Untuk mengisi formulir, jadi selalu dimuat baru dan tidak diambil dari simpanan. */
+export const useTransaction = (transactionId: string) =>
+  useQuery({
+    queryKey: ['transaction', transactionId],
+    queryFn: () => getTransaction(transactionId),
+    enabled: useIsSignedIn(),
+    gcTime: 0,
+  });
+
+export const useLastAccount = () =>
+  useQuery({ queryKey: ['last-account'], queryFn: getLastAccount, gcTime: 0 });
 
 /** Tanggal hari ini bagi pengguna; kosong selama profilnya belum dimuat. */
 export function useToday(): string | undefined {

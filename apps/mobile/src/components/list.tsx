@@ -25,9 +25,11 @@ interface RowProps {
   /** `action`: nilainya ajakan, misalnya "Ganti". */
   tone?: 'plain' | 'action' | 'danger';
   isBusy?: boolean;
+  /** Untuk nilai yang bisa sangat panjang. */
+  maxLines?: number;
 }
 
-export function Row({ name, value, onPress, icon, tone = 'plain', isBusy = false }: RowProps) {
+export function Row({ name, value, onPress, icon, tone = 'plain', isBusy = false, maxLines }: RowProps) {
   const label = value ? `${name}, ${value}` : name;
   const content = (
     <>
@@ -38,6 +40,7 @@ export function Row({ name, value, onPress, icon, tone = 'plain', isBusy = false
       </Text>
       {value !== undefined && (
         <Text
+          numberOfLines={maxLines}
           className={`flex-1 text-right text-body ${tone === 'action' ? 'font-strong text-link' : 'font-regular text-ink-soft'}`}
         >
           {value}
@@ -117,13 +120,14 @@ interface ItemRowProps {
   detail: string;
   amount?: string;
   isIncome?: boolean;
+  isSelected?: boolean;
   onPress?: () => void;
   /** Tombol di kanan, sebagai pengganti `amount`. */
   children?: ReactNode;
 }
 
 /** Baris dengan ikon bulat: akun atau transaksi. */
-export function ItemRow({ icon, name, detail, amount, isIncome = false, onPress, children }: ItemRowProps) {
+export function ItemRow({ icon, name, detail, amount, isIncome = false, isSelected, onPress, children }: ItemRowProps) {
   const label = [name, detail, amount].filter(Boolean).join(', ');
   const content = (
     <>
@@ -132,7 +136,9 @@ export function ItemRow({ icon, name, detail, amount, isIncome = false, onPress,
       </View>
       <View className="flex-1">
         <Text className="font-strong text-body text-ink">{name}</Text>
-        <Text className="font-regular text-note text-ink-soft">{detail}</Text>
+        <Text className={`text-note ${isSelected ? 'font-strong text-link' : 'font-regular text-ink-soft'}`}>
+          {detail}
+        </Text>
       </View>
       {amount && (
         <Text
@@ -151,6 +157,7 @@ export function ItemRow({ icon, name, detail, amount, isIncome = false, onPress,
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={label}
+        accessibilityState={{ selected: isSelected }}
         onPress={onPress}
         className={`${box} active:opacity-60`}
       >
