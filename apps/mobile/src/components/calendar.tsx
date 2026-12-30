@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { addDays, fullDate, monthCells, shiftMonth } from '@/lib/date';
 import { Gradient } from './gradients';
@@ -7,13 +7,6 @@ import { Icon } from './icons';
 /** Batas paling awal yang diterima API. */
 const FIRST_MONTH = '2000-01';
 const weekdays = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
-
-interface CalendarProps {
-  value: string;
-  /** Tanggal terakhir yang bisa dipilih. */
-  today: string;
-  onSelect: (date: string) => void;
-}
 
 function MonthButton({ icon, label, isDisabled, onPress }: {
   icon: 'prev' | 'next';
@@ -35,13 +28,17 @@ function MonthButton({ icon, label, isDisabled, onPress }: {
   );
 }
 
-/** Kalender untuk memilih satu tanggal, paling lambat hari ini. */
-export function Calendar({ value, today, onSelect }: CalendarProps) {
-  const [month, setMonth] = useState(value.slice(0, 7));
-  const shortcuts = [
-    { label: 'Hari ini', date: today },
-    { label: 'Kemarin', date: addDays(today, -1) },
-  ];
+interface MonthGridProps {
+  /** YYYY-MM */
+  month: string;
+  today: string;
+  onChange: (month: string) => void;
+  /** Isi kotak satu tanggal, setinggi 44. */
+  children: (date: string) => ReactNode;
+}
+
+/** Kerangka kalender satu bulan, dari Senin sampai Minggu. Tidak bisa melewati bulan ini. */
+export function MonthGrid({ month, today, onChange, children }: MonthGridProps) {
   return (
     <>
       <View className="flex-row items-center">
@@ -49,7 +46,7 @@ export function Calendar({ value, today, onSelect }: CalendarProps) {
           icon="prev"
           label="Bulan sebelumnya"
           isDisabled={month <= FIRST_MONTH}
-          onPress={() => setMonth(shiftMonth(month, -1))}
+          onPress={() => onChange(shiftMonth(month, -1))}
         />
         <Text
           accessibilityRole="header"
@@ -62,7 +59,7 @@ export function Calendar({ value, today, onSelect }: CalendarProps) {
           icon="next"
           label="Bulan berikutnya"
           isDisabled={month >= today.slice(0, 7)}
-          onPress={() => setMonth(shiftMonth(month, 1))}
+          onPress={() => onChange(shiftMonth(month, 1))}
         />
       </View>
       <View>
@@ -74,35 +71,60 @@ export function Calendar({ value, today, onSelect }: CalendarProps) {
           ))}
         </View>
         <View className="flex-row flex-wrap">
-          {monthCells(month).map((date, index) => {
-            if (!date) return <View key={index} className="h-11 w-[14.28%]" />;
-            const isSelected = date === value;
-            const isFuture = date > today;
-            return (
-              <Pressable
-                key={date}
-                testID={date}
-                accessibilityRole="button"
-                accessibilityLabel={fullDate(date)}
-                accessibilityState={{ selected: isSelected, disabled: isFuture }}
-                disabled={isFuture}
-                onPress={() => onSelect(date)}
-                className="h-11 w-[14.28%] items-center justify-center active:opacity-60"
-              >
-                <View className="h-11 w-11 items-center justify-center">
-                  {isSelected && <Gradient name="action" radius={999} />}
-                  <Text
-                    maxFontSizeMultiplier={1.5}
-                    className={`font-strong text-body ${isSelected ? 'text-white' : isFuture ? 'text-ink-soft/50' : 'text-ink'}`}
-                  >
-                    {Number(date.slice(8))}
-                  </Text>
-                </View>
-              </Pressable>
-            );
-          })}
+          {monthCells(month).map((date, index) => (
+            <View key={index} className="h-11 w-[14.28%]">
+              {date && children(date)}
+            </View>
+          ))}
         </View>
       </View>
+    </>
+  );
+}
+
+interface CalendarProps {
+  value: string;
+  /** Tanggal terakhir yang bisa dipilih. */
+  today: string;
+  onSelect: (date: string) => void;
+}
+
+/** Kalender untuk memilih satu tanggal, paling lambat hari ini. */
+export function Calendar({ value, today, onSelect }: CalendarProps) {
+  const [month, setMonth] = useState(value.slice(0, 7));
+  const shortcuts = [
+    { label: 'Hari ini', date: today },
+    { label: 'Kemarin', date: addDays(today, -1) },
+  ];
+  return (
+    <>
+      <MonthGrid month={month} today={today} onChange={setMonth}>
+        {(date) => {
+          const isSelected = date === value;
+          const isFuture = date > today;
+          return (
+            <Pressable
+              testID={date}
+              accessibilityRole="button"
+              accessibilityLabel={fullDate(date)}
+              accessibilityState={{ selected: isSelected, disabled: isFuture }}
+              disabled={isFuture}
+              onPress={() => onSelect(date)}
+              className="flex-1 items-center justify-center active:opacity-60"
+            >
+              <View className="h-11 w-11 items-center justify-center">
+                {isSelected && <Gradient name="action" radius={999} />}
+                <Text
+                  maxFontSizeMultiplier={1.5}
+                  className={`font-strong text-body ${isSelected ? 'text-white' : isFuture ? 'text-ink-soft/50' : 'text-ink'}`}
+                >
+                  {Number(date.slice(8))}
+                </Text>
+              </View>
+            </Pressable>
+          );
+        }}
+      </MonthGrid>
       <View className="flex-row flex-wrap gap-2">
         {shortcuts.map(({ label, date }) => {
           const isSelected = date === value;

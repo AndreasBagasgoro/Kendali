@@ -14,6 +14,7 @@ const gradients = {
     end: { x: 0.9, y: 1 },
   },
   action: { colors: ['#172878', '#3454B8'], locations: [0, 1], end: { x: 1, y: 1 } },
+  mark: { colors: ['#F2C260', '#E2A93F'], locations: [0, 1], end: { x: 0, y: 1 } },
   glass: {
     colors: ['rgba(255,255,255,0.17)', 'rgba(255,255,255,0.05)'],
     locations: [0, 1],

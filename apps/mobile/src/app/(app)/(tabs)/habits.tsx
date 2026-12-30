@@ -1,31 +1,17 @@
 import { useRouter } from 'expo-router';
 import { Text, View } from 'react-native';
 import { Button } from '@/components/button';
-import { habitIconLooks } from '@/components/habit-icon-field';
-import { Icon } from '@/components/icons';
-import { Group, ItemRow, Row, SectionTitle } from '@/components/list';
+import { HabitRow } from '@/components/habit-row';
+import { Group, Row, SectionTitle } from '@/components/list';
 import { LoadState } from '@/components/load-state';
 import { Screen } from '@/components/screen';
-import { type Habit, scheduleText } from '@/lib/habits';
-import { useHabits } from '@/lib/queries';
-
-function HabitItem({ habit }: { habit: Habit }) {
-  const router = useRouter();
-  return (
-    <ItemRow
-      icon={habitIconLooks[habit.icon].icon}
-      name={habit.name}
-      detail={scheduleText(habit.schedule)}
-      onPress={() => router.push({ pathname: '/habit/[id]/edit', params: { id: habit.habitId } })}
-    >
-      <Icon name="next" color="#3A4C6E" />
-    </ItemRow>
-  );
-}
+import { useHabits, useProfile, useToday } from '@/lib/queries';
 
 export default function Habits() {
   const router = useRouter();
+  const profile = useProfile();
   const habits = useHabits();
+  const today = useToday();
   const addHabit = () => router.push('/habit/new');
 
   const header = (
@@ -36,10 +22,10 @@ export default function Habits() {
     </View>
   );
 
-  if (!habits.data) {
+  if (!habits.data || !today) {
     return (
       <Screen hasTabBar header={header}>
-        <LoadState queries={[habits]} />
+        <LoadState queries={[profile, habits]} />
       </Screen>
     );
   }
@@ -72,14 +58,14 @@ export default function Habits() {
           </Text>
         )}
         {due.map((habit) => (
-          <HabitItem key={habit.habitId} habit={habit} />
+          <HabitRow key={habit.habitId} habit={habit} today={today} />
         ))}
       </View>
       {others.length > 0 && (
         <View>
           <SectionTitle title="Lainnya" />
           {others.map((habit) => (
-            <HabitItem key={habit.habitId} habit={habit} />
+            <HabitRow key={habit.habitId} habit={habit} today={today} />
           ))}
         </View>
       )}

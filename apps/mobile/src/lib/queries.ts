@@ -14,7 +14,7 @@ import {
   getTransactions,
   type TransactionFilter,
 } from './finance';
-import { getHabits, HABITS } from './habits';
+import { getHabitDays, getHabits, HABITS } from './habits';
 import { queryClient } from './query-client';
 
 const useIsSignedIn = () => useSession((session) => session.status === 'signedIn');
@@ -41,6 +41,14 @@ export const useTransactions = (filter: TransactionFilter) =>
 /** Termasuk yang diarsipkan. */
 export const useHabits = () =>
   useQuery({ queryKey: [HABITS, 'list'], queryFn: getHabits, enabled: useIsSignedIn() });
+
+/** Status setiap tanggal dalam satu bulan (YYYY-MM). */
+export const useHabitDays = (habitId: string, month: string) =>
+  useQuery({
+    queryKey: [HABITS, 'days', habitId, month],
+    queryFn: () => getHabitDays(habitId, month),
+    enabled: useIsSignedIn(),
+  });
 
 /** Riwayat per halaman, terbaru lebih dulu. `loadMore` dipanggil saat daftar digulir sampai bawah. */
 export function useHistory(filter: TransactionFilter) {

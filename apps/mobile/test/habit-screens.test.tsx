@@ -10,6 +10,13 @@ const pick = (name: string) => userEvent.press(screen.getByRole('radio', { name 
 const toggle = (name: string) => userEvent.press(screen.getByRole('checkbox', { name }));
 const row = (name: string) => screen.findByRole('button', { name });
 
+/** Menyimpan perubahan, lalu kembali dari detail habit ke daftarnya. */
+const saveEdit = async (name: string) => {
+  await press('Simpan perubahan');
+  await screen.findByRole('header', { name });
+  await press('Kembali');
+};
+
 const openNew = async (routes: Routes) => {
   const opened = await openHabits(routes);
   await userEvent.press(await row('Tambah habit'));
@@ -18,6 +25,7 @@ const openNew = async (routes: Routes) => {
 const openEdit = async (routes: Routes, name: string) => {
   const opened = await openHabits(routes);
   await userEvent.press(await row(name));
+  await userEvent.press(await row('Ubah habit'));
   await screen.findByRole('header', { name: 'Ubah habit' });
   return opened;
 };
@@ -180,7 +188,7 @@ describe('Ubah habit', () => {
     expect(screen.queryByText(/Berlaku mulai hari ini/)).toBeNull();
     await userEvent.clear(screen.getByLabelText('Nama'));
     await type('Nama', 'Jalan sore');
-    await press('Simpan perubahan');
+    await saveEdit('Jalan sore');
     expect(await row('Jalan sore, Setiap hari')).toBeOnTheScreen();
     expect(app.getPathname()).toBe('/habits');
     expect(sent).toEqual([{ name: 'Jalan sore', icon: 'walk', schedule: walk.schedule }]);
@@ -196,7 +204,7 @@ describe('Ubah habit', () => {
     await toggle('Selasa');
     expect(screen.queryByText(/Berlaku mulai hari ini/)).toBeNull();
     await toggle('Sabtu');
-    await press('Simpan perubahan');
+    await saveEdit('Menulis jurnal');
     expect(await row('Menulis jurnal, Sen, Rab, Jum, Sab')).toBeOnTheScreen();
   });
 
@@ -208,7 +216,7 @@ describe('Ubah habit', () => {
     expect(
       screen.getByText('Berlaku mulai hari ini. Streak mulai dari awal karena bentuk jadwalnya berubah.'),
     ).toBeOnTheScreen();
-    await press('Simpan perubahan');
+    await saveEdit('Olahraga');
     expect(await row('Olahraga, Setiap hari')).toBeOnTheScreen();
   });
 

@@ -120,6 +120,7 @@ export function TextButton({ title, label = title, isBusy = false, onPress }: Te
 
 interface ItemRowProps {
   icon: IconName;
+  iconColor?: string;
   name: string;
   detail: string;
   amount?: string;
@@ -131,12 +132,13 @@ interface ItemRowProps {
 }
 
 /** Baris dengan ikon bulat: akun atau transaksi. */
-export function ItemRow({ icon, name, detail, amount, isIncome = false, isSelected, onPress, children }: ItemRowProps) {
+export function ItemRow(props: ItemRowProps) {
+  const { icon, iconColor = '#1F3C9A', name, detail, amount, isIncome = false, isSelected, onPress, children } = props;
   const label = [name, detail, amount].filter(Boolean).join(', ');
   const content = (
     <>
       <View className="h-11 w-11 items-center justify-center rounded-full bg-white/80">
-        <Icon name={icon} color="#1F3C9A" />
+        <Icon name={icon} color={iconColor} />
       </View>
       <View className="flex-1">
         <Text className="font-strong text-body text-ink">{name}</Text>

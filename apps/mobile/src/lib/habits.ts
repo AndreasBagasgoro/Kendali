@@ -1,6 +1,8 @@
 import type { CreateHabitInput, HabitIcon, Schedule, UpdateHabitInput } from '@kendali/shared-schema';
-import { api } from './api';
-import { saveTo } from './save';
+import { api, ApiError } from './api';
+import { saveTo, thenRefresh } from './save';
+
+export type HabitStatus = 'done' | 'skipped';
 
 export interface Habit {
   habitId: string;
@@ -8,18 +10,32 @@ export interface Habit {
   icon: HabitIcon;
   schedule: Schedule;
   isArchived: boolean;
+  /** Sudah pernah ditandai, sehingga hanya bisa diarsipkan. */
+  hasLogs: boolean;
   streak: { count: number; unit: 'day' | 'week' };
   /** Persen; kosong bila belum ada yang bisa dihitung. */
   consistency: number | null;
-  today: { isDue: boolean; status: 'done' | 'skipped' | null };
+  today: { isDue: boolean; status: HabitStatus | null };
   /** Hanya untuk jadwal mingguan. */
   week: { done: number; target: number } | null;
 }
+
+export interface HabitDay {
+  date: string;
+  isScheduled: boolean;
+  isMissed: boolean;
+  status: HabitStatus | null;
+}
+
+/** Hari ini dan sekian hari sebelumnya bisa ditandai; batas yang sama berlaku di API. */
+export const EDITABLE_DAYS_BACK = 7;
 
 /** Semua data habit memakai awalan kunci ini. */
 export const HABITS = 'habits';
 
 export const getHabits = () => api<Habit[]>('/habits');
+export const getHabitDays = (habitId: string, month: string) =>
+  api<HabitDay[]>(`/habits/${habitId}/days?month=${month}`);
 
 /** 1 (Senin) sampai 7 (Minggu), sama dengan API. */
 export const weekDays = [
@@ -60,3 +76,24 @@ export const createHabit = (input: CreateHabitInput) => saveTo(HABITS, 'list', '
 
 export const updateHabit = (habitId: string, input: UpdateHabitInput) =>
   saveTo(HABITS, 'list', 'habitId', patchHabit(habitId, input));
+
+/** `null` membatalkan tandanya. */
+export const setHabitLog = (habitId: string, date: string, status: HabitStatus | null) =>
+  saveTo(
+    HABITS,
+    'list',
+    'habitId',
+    api<Habit>(`/habits/${habitId}/logs/${date}`, status ? { method: 'PUT', body: { status } } : { method: 'DELETE' }),
+  );
+
+async function removeHabit(habitId: string): Promise<void> {
+  try {
+    await api(`/habits/${habitId}`, { method: 'DELETE' });
+  } catch (error) {
+    // Sudah terhapus, misalnya oleh percobaan sebelumnya yang balasannya tidak sampai.
+    if (!(error instanceof ApiError) || error.code !== 'HABIT_NOT_FOUND') throw error;
+  }
+}
+
+/** Hanya untuk habit yang belum pernah ditandai. */
+export const deleteHabit = (habitId: string) => thenRefresh(HABITS, removeHabit(habitId));
