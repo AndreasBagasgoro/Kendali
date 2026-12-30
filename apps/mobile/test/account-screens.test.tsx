@@ -271,8 +271,8 @@ describe('Detail akun', () => {
   });
 });
 
-test('tiga tab tersedia di navigasi bawah', async () => {
+test('empat tab tersedia di navigasi bawah', async () => {
   await openMoney(financeApi([bca]));
   const tabs = await screen.findAllByRole('tab');
-  expect(tabs.map((tab) => tab.props.accessibilityLabel)).toEqual(['Hari ini', 'Uang', 'Pengaturan']);
+  expect(tabs.map((tab) => tab.props.accessibilityLabel)).toEqual(['Hari ini', 'Uang', 'Habit', 'Pengaturan']);
 });

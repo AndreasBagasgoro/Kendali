@@ -13,6 +13,7 @@ import type {
 import { api, ApiError } from './api';
 import { subtractMoney } from './money';
 import { queryClient } from './query-client';
+import { saveTo, thenRefresh } from './save';
 
 export interface Account {
   accountId: string;
@@ -70,30 +71,8 @@ export const FINANCE = 'finance';
 
 export const refreshFinance = () => queryClient.invalidateQueries({ queryKey: [FINANCE] });
 
-/**
- * Memuat ulang data uang setelah sebuah perubahan, juga bila gagal: server mungkin sudah
- * menyimpannya walau balasannya tidak sampai, dan pengguna bisa mengira belum tercatat.
- */
-async function thenRefresh<T>(change: Promise<T>): Promise<T> {
-  try {
-    return await change;
-  } finally {
-    void refreshFinance();
-  }
-}
-
-/** Menampilkan data yang baru disimpan tanpa menunggu daftarnya dimuat ulang. */
-async function saveTo<K extends string, T extends Record<K, string>>(list: string, key: K, request: Promise<T>) {
-  const saved = await request;
-  queryClient.setQueryData<T[]>([FINANCE, list], (items) => {
-    if (!items) return undefined;
-    const isKnown = items.some((item) => item[key] === saved[key]);
-    return isKnown ? items.map((item) => (item[key] === saved[key] ? saved : item)) : [...items, saved];
-  });
-}
-
 const saveAccount = (path: string, method: 'POST' | 'PATCH', body: object) =>
-  thenRefresh(saveTo('accounts', 'accountId', api<Account>(`/accounts${path}`, { method, body })));
+  saveTo(FINANCE, 'accounts', 'accountId', api<Account>(`/accounts${path}`, { method, body }));
 
 export const createAccount = (input: CreateAccountInput) => saveAccount('', 'POST', input);
 
@@ -107,7 +86,7 @@ export const deleteAccount = (accountId: string) =>
   api(`/accounts/${accountId}`, { method: 'DELETE' });
 
 const saveCategory = (path: string, method: 'POST' | 'PATCH', body: object) =>
-  thenRefresh(saveTo('categories', 'categoryId', api<Category>(`/categories${path}`, { method, body })));
+  saveTo(FINANCE, 'categories', 'categoryId', api<Category>(`/categories${path}`, { method, body }));
 
 export const createCategory = (input: CreateCategoryInput) => saveCategory('', 'POST', input);
 
@@ -140,13 +119,6 @@ function isSaved(saved: Transaction, input: TransactionInput): boolean {
   );
 }
 
-/** Kode acak berbentuk UUID v4. Hanya penanda kiriman ulang, bukan rahasia. */
-export const newRequestId = () =>
-  'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (letter) => {
-    const random = Math.floor(Math.random() * 16);
-    return (letter === 'x' ? random : (random % 4) + 8).toString(16);
-  });
-
 async function removeTransaction(transactionId: string): Promise<void> {
   try {
     await api(`/transactions/${transactionId}`, { method: 'DELETE' });
@@ -169,12 +141,12 @@ async function recordTransaction(input: TransactionInput, clientRequestId: strin
 
 /** Aman diulang dengan `clientRequestId` yang sama: transaksinya tetap satu. */
 export const createTransaction = (input: TransactionInput, clientRequestId: string) =>
-  thenRefresh(recordTransaction(input, clientRequestId));
+  thenRefresh(FINANCE, recordTransaction(input, clientRequestId));
 
 export const updateTransaction = (transactionId: string, input: TransactionInput) =>
-  thenRefresh(api(`/transactions/${transactionId}`, { method: 'PUT', body: input }));
+  thenRefresh(FINANCE, api(`/transactions/${transactionId}`, { method: 'PUT', body: input }));
 
-export const deleteTransaction = (transactionId: string) => thenRefresh(removeTransaction(transactionId));
+export const deleteTransaction = (transactionId: string) => thenRefresh(FINANCE, removeTransaction(transactionId));
 
 const LAST_ACCOUNT = 'kendali.last-account';
 

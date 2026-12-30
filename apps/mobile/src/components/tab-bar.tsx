@@ -8,6 +8,7 @@ import { Icon, type IconName } from './icons';
 const tabs: Record<string, { label: string; icon: IconName }> = {
   index: { label: 'Hari ini', icon: 'home' },
   money: { label: 'Uang', icon: 'money' },
+  habits: { label: 'Habit', icon: 'habit' },
   settings: { label: 'Pengaturan', icon: 'settings' },
 };
 
@@ -23,7 +24,7 @@ export function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
     >
       <View
         accessibilityRole="tablist"
-        className="flex-row gap-0.5 rounded-full border border-white bg-[#F6F9FE] p-1"
+        className="flex-row rounded-full border border-white bg-[#F6F9FE] p-1"
         style={{ boxShadow: '0 10px 24px -6px rgba(11,42,85,0.28)' }}
       >
         {state.routes.map((route, index) => {
@@ -45,7 +46,7 @@ export function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
               accessibilityLabel={tab.label}
               accessibilityState={{ selected: isActive }}
               onPress={onPress}
-              className="min-h-14 min-w-[74px] items-center justify-center gap-0.5 rounded-full px-2.5"
+              className="min-h-14 min-w-[54px] items-center justify-center gap-0.5 rounded-full px-1"
             >
               {isActive && <Gradient name="action" radius={999} />}
               <Icon name={tab.icon} color={isActive ? '#FFFFFF' : '#0F2544'} />

@@ -5,8 +5,9 @@ import { Button } from '@/components/button';
 import { LoadState } from '@/components/load-state';
 import { BackHeader, Screen } from '@/components/screen';
 import { TransactionForm } from '@/components/transaction-form';
-import { createTransaction, newRequestId } from '@/lib/finance';
+import { createTransaction } from '@/lib/finance';
 import { useAccounts, useCategories, useLastAccount, useProfile, useToday } from '@/lib/queries';
+import { newRequestId } from '@/lib/save';
 
 const title = 'Catat transaksi';
 

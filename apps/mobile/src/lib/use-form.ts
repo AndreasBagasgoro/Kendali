@@ -27,20 +27,21 @@ export function useAction() {
   return { errors, setErrors, isBusy, run };
 }
 
-/** Isian teks, pemeriksaan dengan skema, dan pengiriman satu kali untuk sebuah formulir. */
-export function useForm<S extends z.ZodTypeAny, K extends string>(
+/** Isian, pemeriksaan dengan skema, dan pengiriman satu kali untuk sebuah formulir. */
+export function useForm<S extends z.ZodTypeAny, V extends Record<string, unknown>>(
   schema: S,
-  initial: Record<K, string>,
+  initial: V,
   send: (data: z.output<S>) => Promise<unknown>,
 ) {
   const [values, setValues] = useState(initial);
   const { errors, setErrors, isBusy, run } = useAction();
 
   /** Mengubah beberapa isian sekaligus; pesan kesalahannya ikut hilang. */
-  function change(changes: Partial<Record<K, string>>) {
+  function change(changes: Partial<V>) {
     setValues((current) => ({ ...current, ...changes }));
+    // Kesalahan di dalam sebuah isian bernama misalnya "schedule.days".
     setErrors((current) =>
-      Object.fromEntries(Object.entries(current).filter(([name]) => !(name in changes))),
+      Object.fromEntries(Object.entries(current).filter(([name]) => !(name.split('.')[0] in changes))),
     );
   }
 
@@ -50,10 +51,11 @@ export function useForm<S extends z.ZodTypeAny, K extends string>(
     errors,
     isBusy,
     run,
-    field: (name: K) => ({
+    /** Untuk isian teks. */
+    field: <K extends keyof V & string>(name: K) => ({
       value: values[name],
       error: errors[name],
-      onChangeText: (value: string) => change({ [name]: value } as Partial<Record<K, string>>),
+      onChangeText: (value: string) => change({ [name]: value } as unknown as Partial<V>),
     }),
     async submit() {
       const { data, errors: invalid } = validate(schema, values);

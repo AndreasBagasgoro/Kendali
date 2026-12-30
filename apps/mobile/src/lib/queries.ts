@@ -14,6 +14,7 @@ import {
   getTransactions,
   type TransactionFilter,
 } from './finance';
+import { getHabits, HABITS } from './habits';
 import { queryClient } from './query-client';
 
 const useIsSignedIn = () => useSession((session) => session.status === 'signedIn');
@@ -36,6 +37,10 @@ export const useTransactions = (filter: TransactionFilter) =>
     queryFn: () => getTransactions(filter),
     enabled: useIsSignedIn(),
   });
+
+/** Termasuk yang diarsipkan. */
+export const useHabits = () =>
+  useQuery({ queryKey: [HABITS, 'list'], queryFn: getHabits, enabled: useIsSignedIn() });
 
 /** Riwayat per halaman, terbaru lebih dulu. `loadMore` dipanggil saat daftar digulir sampai bawah. */
 export function useHistory(filter: TransactionFilter) {
