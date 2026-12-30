@@ -228,6 +228,25 @@ describe('Catat transaksi', () => {
     expect(stored).toMatchObject([{ amount: '37000.00' }]);
   });
 
+  test('transaksi yang tersimpan tanpa balasan sudah tampil saat pengguna kembali', async () => {
+    const stored: object[] = [];
+    const routes = financeApi([bca], stored);
+    recording(routes, (body) => {
+      stored.push(transaction({ ...body, amount: `${body.amount}.00` }));
+      return offline();
+    });
+    await openApp(routes, { session: true, url: '/money' });
+    await userEvent.press(await screen.findByRole('button', { name: 'Catat transaksi' }));
+    await screen.findByLabelText('Nominal');
+    await type('Nominal', '27000');
+    await pick('Makan & minum');
+    await press('Simpan');
+    await screen.findByText(/Tidak bisa terhubung ke server/);
+
+    await press('Kembali');
+    expect(await screen.findByRole('button', { name: 'Makan & minum, BCA, −Rp27.000' })).toBeOnTheScreen();
+  });
+
   test('akun arsip tidak bisa dipilih', async () => {
     await openNew(financeApi([{ ...bca, isArchived: true }, gopay]));
     await press('Akun, GoPay');
@@ -348,6 +367,23 @@ describe('Ubah transaksi', () => {
     expect(await screen.findByText('Total saldo')).toBeOnTheScreen();
     expect(items).toEqual([]);
     expect(screen.queryByRole('button', { name: /^Makan siang/ })).toBeNull();
+  });
+
+  test('perubahan yang tersimpan tanpa balasan sudah tampil saat pengguna kembali', async () => {
+    const stored = [transaction({})];
+    const routes = financeApi([bca], stored);
+    routes[`GET /transactions/${T1}`] = () => ok(stored[0]);
+    routes[`PUT /transactions/${T1}`] = () => {
+      stored[0] = transaction({ amount: '37000.00' });
+      return offline();
+    };
+    await openEdit(routes);
+    await screen.findByLabelText('Nominal');
+    await press('Simpan');
+    await screen.findByText(/Tidak bisa terhubung ke server/);
+
+    await press('Kembali');
+    expect(await screen.findByRole('button', { name: 'Makan & minum, BCA, −Rp37.000' })).toBeOnTheScreen();
   });
 
   test('hapus yang diulang setelah balasannya hilang dianggap berhasil', async () => {

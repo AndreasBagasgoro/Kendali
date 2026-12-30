@@ -70,6 +70,18 @@ export const FINANCE = 'finance';
 
 export const refreshFinance = () => queryClient.invalidateQueries({ queryKey: [FINANCE] });
 
+/**
+ * Memuat ulang data uang setelah sebuah perubahan, juga bila gagal: server mungkin sudah
+ * menyimpannya walau balasannya tidak sampai, dan pengguna bisa mengira belum tercatat.
+ */
+async function thenRefresh<T>(change: Promise<T>): Promise<T> {
+  try {
+    return await change;
+  } finally {
+    void refreshFinance();
+  }
+}
+
 /** Menampilkan data yang baru disimpan tanpa menunggu daftarnya dimuat ulang. */
 async function saveTo<K extends string, T extends Record<K, string>>(list: string, key: K, request: Promise<T>) {
   const saved = await request;
@@ -78,11 +90,10 @@ async function saveTo<K extends string, T extends Record<K, string>>(list: strin
     const isKnown = items.some((item) => item[key] === saved[key]);
     return isKnown ? items.map((item) => (item[key] === saved[key] ? saved : item)) : [...items, saved];
   });
-  void refreshFinance();
 }
 
 const saveAccount = (path: string, method: 'POST' | 'PATCH', body: object) =>
-  saveTo('accounts', 'accountId', api<Account>(`/accounts${path}`, { method, body }));
+  thenRefresh(saveTo('accounts', 'accountId', api<Account>(`/accounts${path}`, { method, body })));
 
 export const createAccount = (input: CreateAccountInput) => saveAccount('', 'POST', input);
 
@@ -96,7 +107,7 @@ export const deleteAccount = (accountId: string) =>
   api(`/accounts/${accountId}`, { method: 'DELETE' });
 
 const saveCategory = (path: string, method: 'POST' | 'PATCH', body: object) =>
-  saveTo('categories', 'categoryId', api<Category>(`/categories${path}`, { method, body }));
+  thenRefresh(saveTo('categories', 'categoryId', api<Category>(`/categories${path}`, { method, body })));
 
 export const createCategory = (input: CreateCategoryInput) => saveCategory('', 'POST', input);
 
@@ -136,33 +147,34 @@ export const newRequestId = () =>
     return (letter === 'x' ? random : (random % 4) + 8).toString(16);
   });
 
-/** Aman diulang dengan `clientRequestId` yang sama: transaksinya tetap satu. */
-export async function createTransaction(input: TransactionInput, clientRequestId: string): Promise<void> {
-  const send = () => api<Transaction>('/transactions', { method: 'POST', body: { ...input, clientRequestId } });
-  const saved = await send();
-  if (!isSaved(saved, input)) {
-    // Kiriman sebelumnya ternyata tersimpan, tetapi isiannya sudah diubah sejak itu.
-    await deleteTransaction(saved.transactionId);
-    await send();
-  }
-  await rememberAccount(input.accountId);
-  void refreshFinance();
-}
-
-export async function updateTransaction(transactionId: string, input: TransactionInput): Promise<void> {
-  await api(`/transactions/${transactionId}`, { method: 'PUT', body: input });
-  void refreshFinance();
-}
-
-export async function deleteTransaction(transactionId: string): Promise<void> {
+async function removeTransaction(transactionId: string): Promise<void> {
   try {
     await api(`/transactions/${transactionId}`, { method: 'DELETE' });
   } catch (error) {
     // Sudah terhapus, misalnya oleh percobaan sebelumnya yang balasannya tidak sampai.
     if (!(error instanceof ApiError) || error.code !== 'TRANSACTION_NOT_FOUND') throw error;
   }
-  void refreshFinance();
 }
+
+async function recordTransaction(input: TransactionInput, clientRequestId: string): Promise<void> {
+  const send = () => api<Transaction>('/transactions', { method: 'POST', body: { ...input, clientRequestId } });
+  const saved = await send();
+  if (!isSaved(saved, input)) {
+    // Kiriman sebelumnya ternyata tersimpan, tetapi isiannya sudah diubah sejak itu.
+    await removeTransaction(saved.transactionId);
+    await send();
+  }
+  await rememberAccount(input.accountId);
+}
+
+/** Aman diulang dengan `clientRequestId` yang sama: transaksinya tetap satu. */
+export const createTransaction = (input: TransactionInput, clientRequestId: string) =>
+  thenRefresh(recordTransaction(input, clientRequestId));
+
+export const updateTransaction = (transactionId: string, input: TransactionInput) =>
+  thenRefresh(api(`/transactions/${transactionId}`, { method: 'PUT', body: input }));
+
+export const deleteTransaction = (transactionId: string) => thenRefresh(removeTransaction(transactionId));
 
 const LAST_ACCOUNT = 'kendali.last-account';
 

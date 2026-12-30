@@ -131,6 +131,23 @@ describe('Tambah akun', () => {
     expect(sent.at(-1)).toEqual({ name: 'GoPay', type: 'ewallet', initialBalance: '1500000' });
   });
 
+  test('akun yang tersimpan tanpa balasan sudah tampil saat pengguna kembali', async () => {
+    const routes = financeApi([bca]);
+    const create = routes['POST /accounts'];
+    routes['POST /accounts'] = (...request) => {
+      void create(...request);
+      return offline();
+    };
+    await openApp(routes, { session: true, url: '/money' });
+    await userEvent.press(await screen.findByRole('button', { name: 'Tambah akun' }));
+    await type('Nama akun', 'Jago');
+    await press('Simpan akun');
+    await screen.findByText(/Tidak bisa terhubung ke server/);
+
+    await press('Kembali');
+    expect(await screen.findByRole('button', { name: 'Jago, Bank, Rp0' })).toBeOnTheScreen();
+  });
+
   test('saldo yang dikosongkan berarti nol', async () => {
     let sent: { initialBalance?: string } = {};
     const routes = financeApi([]);
