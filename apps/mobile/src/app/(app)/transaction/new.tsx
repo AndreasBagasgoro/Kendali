@@ -64,7 +64,7 @@ export default function NewTransaction() {
       today={today}
       onSave={async (input) => {
         await createTransaction(input, requestId);
-        router.dismissTo('/money');
+        router.back();
       }}
     />
   );

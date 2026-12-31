@@ -1,4 +1,4 @@
-import { fireEvent, userEvent } from '@testing-library/react-native';
+import { fireEvent, userEvent, waitFor } from '@testing-library/react-native';
 import { screen } from 'expo-router/testing-library';
 import { addDays, todayDate } from '../src/lib/date';
 import { queryClient } from '../src/lib/query-client';
@@ -39,6 +39,18 @@ beforeEach(async () => {
 afterEach(() => queryClient.clear());
 
 describe('Catat transaksi', () => {
+  test.each(['/', '/money', '/habits', '/transactions'])('setelah disimpan kembali ke layar asal: %s', async (url) => {
+    const routes = financeApi([bca, gopay]);
+    recording(routes);
+    const { app } = await openApp(routes, { session: true, url });
+    await userEvent.press(await screen.findByRole('button', { name: 'Catat transaksi' }));
+    await screen.findByLabelText('Nominal');
+    await type('Nominal', '27000');
+    await pick('Makan & minum');
+    await press('Simpan');
+    await waitFor(() => expect(app.getPathname()).toBe(url));
+  });
+
   test('pengeluaran cukup nominal dan kategori; akun dan tanggal terisi sendiri', async () => {
     const routes = financeApi([bca, gopay]);
     const sent = recording(routes);
@@ -52,7 +64,7 @@ describe('Catat transaksi', () => {
     await press('Simpan');
 
     expect(await screen.findByText('Total saldo')).toBeOnTheScreen();
-    expect(app.getPathname()).toBe('/money');
+    expect(app.getPathname()).toBe('/');
     expect(sent).toEqual([
       {
         type: 'expense',
