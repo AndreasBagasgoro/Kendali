@@ -12,15 +12,17 @@ import { assertActive, balanceTransaction, lockAccounts } from './account.servic
 import { lockCategoryForUse } from './category.service';
 import { decodeCursor, encodeCursor } from './cursor';
 
-// Urutan penguncian selalu sama: profil, kategori, transaksi, lalu akun.
+// Urutan penguncian selalu sama: profil, kontak, kategori, split bill, utang, transaksi, lalu akun.
 // Urutan yang berbeda bisa membuat dua permintaan saling menunggu.
 
 type MoneyRow = Pick<repo.Transaction, 'accountId' | 'type' | 'amount' | 'feeAmount'>;
 
 const notFound = () => new AppError(404, 'TRANSACTION_NOT_FOUND', 'Transaksi tidak ditemukan');
+const linked = () =>
+  new AppError(409, 'TRANSACTION_LINKED', 'Transaksi ini berasal dari utang-piutang atau split bill. Ubah dari sana');
 
 const isIncoming = (type: repo.Transaction['type']) =>
-  type === 'income' || type === 'transfer_in' || type === 'adjustment_in';
+  type === 'income' || type === 'transfer_in' || type === 'adjustment_in' || type === 'debt_in';
 
 const negate = (amount: string) => (amount.startsWith('-') ? amount.slice(1) : `-${amount}`);
 
@@ -28,18 +30,19 @@ const negate = (amount: string) => (amount.startsWith('-') ? amount.slice(1) : `
 const effectOf = (row: MoneyRow): string[] =>
   isIncoming(row.type) ? [row.amount] : [negate(row.amount), negate(row.feeAmount)];
 
-/** Membatalkan dampak baris `before`, lalu menerapkan dampak baris `after`. */
+/** Membatalkan dampak baris `before`, lalu menerapkan dampak baris `after`. Baris tanpa akun tidak berdampak. */
 async function changeBalances(before: MoneyRow[], after: MoneyRow[], tx: DbExecutor): Promise<void> {
   const deltas = new Map<string, string[]>();
-  const add = (accountId: string, values: string[]) =>
-    deltas.set(accountId, [...(deltas.get(accountId) ?? []), ...values]);
+  const add = (accountId: string | null, values: string[]) => {
+    if (accountId) deltas.set(accountId, [...(deltas.get(accountId) ?? []), ...values]);
+  };
 
   for (const row of before) add(row.accountId, effectOf(row).map(negate));
   for (const row of after) add(row.accountId, effectOf(row));
   for (const [accountId, values] of deltas) await applyToBalance(accountId, values, tx);
 }
 
-function assertNotFuture(txDate: string, timezone: string) {
+export function assertNotFuture(txDate: string, timezone: string) {
   if (txDate > dateIn(timezone)) {
     throw new AppError(400, 'DATE_IN_FUTURE', 'Tanggal tidak boleh setelah hari ini');
   }
@@ -59,7 +62,7 @@ function rowsOf(userId: string, input: TransactionInput) {
   ];
 }
 
-const accountIdsOf = (rows: { accountId: string }[]) => rows.map((row) => row.accountId);
+const accountIdsOf = (rows: { accountId: string | null }[]) => rows.flatMap((row) => row.accountId ?? []);
 
 async function lockCategoryOf(userId: string, input: TransactionInput, tx: DbExecutor): Promise<void> {
   if (input.type !== 'transfer') await lockCategoryForUse(userId, input.categoryId, input.type, tx);
@@ -121,7 +124,8 @@ export async function createTransaction(userId: string, input: CreateTransaction
 
 export async function updateTransaction(userId: string, transactionId: string, input: TransactionInput) {
   // Jenis tidak pernah berubah, jadi cukup diperiksa sekali sebelum transaksi database dimulai.
-  const { type } = await getTransaction(userId, transactionId);
+  const { type, source } = await getTransaction(userId, transactionId);
+  if (source) throw linked();
   const currentType = type === 'transfer_out' || type === 'transfer_in' ? 'transfer' : type;
   if (currentType !== input.type) {
     throw new AppError(400, 'TYPE_LOCKED', 'Jenis transaksi tidak bisa diubah. Hapus, lalu catat ulang');
@@ -156,8 +160,35 @@ export async function deleteTransaction(userId: string, transactionId: string): 
   await balanceTransaction(async (tx) => {
     const before = await repo.lockTransaction(userId, transactionId, tx);
     if (before.length === 0) throw notFound();
+    if (before[0].debtId || before[0].splitBillId) throw linked();
     await lockAccounts(userId, accountIdsOf(before), tx);
     await repo.deleteTransactions(before.map((row) => row.transactionId), tx);
     await changeBalances(before, [], tx);
   });
+}
+
+type LinkedRow = Pick<repo.Transaction, 'type' | 'accountId' | 'amount' | 'txDate'> & { categoryId?: string };
+
+/**
+ * Mengganti semua transaksi milik sebuah utang, pembayaran, atau split bill beserta dampaknya pada saldo.
+ * Tanpa `rows`, transaksinya dihapus. Asalnya harus sudah dikunci oleh pemanggil.
+ */
+export async function replaceLinkedTransactions(
+  userId: string,
+  link: repo.TransactionLink,
+  rows: LinkedRow[],
+  tx: DbExecutor,
+): Promise<void> {
+  const before = await repo.lockLinkedTransactions(userId, link, tx);
+  const oldIds = accountIdsOf(before);
+  const accounts = await lockAccounts(userId, [...oldIds, ...accountIdsOf(rows)], tx);
+  // Akun arsip hanya boleh dipakai oleh transaksi yang memang sudah ada di sana.
+  accounts.forEach((account, id) => oldIds.includes(id) || assertActive(account));
+
+  if (before.length > 0) await repo.deleteTransactions(before.map((row) => row.transactionId), tx);
+  // Waktu pencatatannya dipertahankan, supaya urutannya di riwayat tidak berubah.
+  const created = before[0] && { createdAt: before[0].createdAt };
+  const after =
+    rows.length > 0 ? await repo.insertTransactions(rows.map((row) => ({ ...row, ...link, ...created, userId })), tx) : [];
+  await changeBalances(before, after, tx);
 }

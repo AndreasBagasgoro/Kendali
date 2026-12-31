@@ -1,7 +1,10 @@
 import type { ListTransactionsInput, SummaryInput } from '@kendali/shared-schema';
-import { and, asc, desc, eq, gte, inArray, lte, ne, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNull, lte, ne, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { db, type DbExecutor } from '../../../core/database/client';
+import { contactsTable } from '../../debt/schema/contact.schema';
+import { debtsTable } from '../../debt/schema/debt.schema';
+import { splitBillsTable } from '../../debt/schema/split.schema';
 import { transactionsTable } from '../schema/transaction.schema';
 
 export type Transaction = typeof transactionsTable.$inferSelect;
@@ -32,8 +35,15 @@ const view = {
   categoryId: transactionsTable.categoryId,
   amount: transactionsTable.amount,
   feeAmount: sql<string>`greatest(${transactionsTable.feeAmount}, ${pair.feeAmount})`,
-  note: transactionsTable.note,
+  // Keperluan utang dan split bill hanya disimpan di asalnya, supaya selalu yang terbaru.
+  note: sql<string | null>`coalesce(${transactionsTable.note}, ${debtsTable.note}, ${splitBillsTable.title})`,
   txDate: transactionsTable.txDate,
+  contactName: contactsTable.name,
+  /** Utang atau split bill yang menghasilkan transaksi ini. */
+  source: sql<{ type: 'debt' | 'split'; id: string } | null>`CASE
+    WHEN ${transactionsTable.debtId} IS NOT NULL THEN json_build_object('type', 'debt', 'id', ${transactionsTable.debtId})
+    WHEN ${transactionsTable.splitBillId} IS NOT NULL THEN json_build_object('type', 'split', 'id', ${transactionsTable.splitBillId})
+  END`,
 };
 
 const isPair = and(
@@ -41,8 +51,21 @@ const isPair = and(
   ne(pair.transactionId, transactionsTable.transactionId),
 );
 
+const isDebt = eq(debtsTable.debtId, transactionsTable.debtId);
+const isSplit = eq(splitBillsTable.splitBillId, transactionsTable.splitBillId);
+const isContact = or(
+  eq(contactsTable.contactId, debtsTable.contactId),
+  eq(contactsTable.contactId, splitBillsTable.payerContactId),
+);
+
 const selectView = (executor: DbExecutor) =>
-  executor.select(view).from(transactionsTable).leftJoin(pair, isPair);
+  executor
+    .select(view)
+    .from(transactionsTable)
+    .leftJoin(pair, isPair)
+    .leftJoin(debtsTable, isDebt)
+    .leftJoin(splitBillsTable, isSplit)
+    .leftJoin(contactsTable, isContact);
 
 export type TransactionView = Awaited<ReturnType<typeof selectView>>[number];
 
@@ -67,6 +90,7 @@ const typesOf: Record<NonNullable<ListTransactionsInput['type']>, Transaction['t
   expense: ['expense'],
   transfer: ['transfer_out', 'transfer_in'],
   adjustment: ['adjustment_in', 'adjustment_out'],
+  debt: ['debt_in', 'debt_out'],
 };
 
 const inPeriod = (userId: string, { from, to }: SummaryInput) =>
@@ -91,6 +115,9 @@ export async function findTransactions(
     })
     .from(transactionsTable)
     .leftJoin(pair, isPair)
+    .leftJoin(debtsTable, isDebt)
+    .leftJoin(splitBillsTable, isSplit)
+    .leftJoin(contactsTable, isContact)
     .where(
       and(
         inPeriod(userId, filter),
@@ -160,6 +187,31 @@ export async function updateTransaction(
 
 export async function deleteTransactions(transactionIds: string[], tx: DbExecutor): Promise<void> {
   await tx.delete(transactionsTable).where(inArray(transactionsTable.transactionId, transactionIds));
+}
+
+/** Asal sebuah transaksi. `debtPaymentId: null` berarti pencatatan utangnya, bukan pelunasannya. */
+export type TransactionLink = { debtId: string; debtPaymentId: string | null } | { splitBillId: string };
+
+const linkedTo = (userId: string, link: TransactionLink) =>
+  and(
+    eq(transactionsTable.userId, userId),
+    'splitBillId' in link
+      ? eq(transactionsTable.splitBillId, link.splitBillId)
+      : and(
+          eq(transactionsTable.debtId, link.debtId),
+          link.debtPaymentId
+            ? eq(transactionsTable.debtPaymentId, link.debtPaymentId)
+            : isNull(transactionsTable.debtPaymentId),
+        ),
+  );
+
+export async function lockLinkedTransactions(userId: string, link: TransactionLink, tx: DbExecutor) {
+  return tx
+    .select()
+    .from(transactionsTable)
+    .where(linkedTo(userId, link))
+    .orderBy(asc(transactionsTable.transactionId))
+    .for('update');
 }
 
 /** Memindahkan semua transaksi dari satu kategori ke kategori lain. */

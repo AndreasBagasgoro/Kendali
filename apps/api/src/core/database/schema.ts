@@ -10,6 +10,11 @@ export * from '../../modules/finance/schema/transaction.schema';
 export * from '../../modules/finance/schema/budget.schema';
 export * from '../../modules/finance/schema/recurring_transactions';
 
+// Utang-piutang dan split bill
+export * from '../../modules/debt/schema/contact.schema';
+export * from '../../modules/debt/schema/split.schema';
+export * from '../../modules/debt/schema/debt.schema';
+
 // Goal
 export * from '../../modules/goal/schema/goal.schema'; 
 export * from '../../modules/goal/schema/goal_milestone.schema';

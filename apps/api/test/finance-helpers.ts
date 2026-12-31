@@ -21,7 +21,12 @@ export async function newUser(app: FastifyInstance, email = 'budi@x.com') {
       ...(payload && { payload }),
     });
     const body = res.json();
-    return { status: res.statusCode, data: body.data, code: body.error?.code as string | undefined };
+    return {
+      status: res.statusCode,
+      data: body.data,
+      code: body.error?.code as string | undefined,
+      message: body.error?.message as string | undefined,
+    };
   }
 
   async function account(name = 'BCA', initialBalance = '1000000') {
@@ -45,7 +50,7 @@ export async function expectBalancesMatch(userId: string) {
   const { rows } = await db.execute(sql`
     SELECT a.name, a.current_balance, a.initial_balance + coalesce(sum(
       CASE
-        WHEN t.type IN ('income', 'transfer_in', 'adjustment_in') THEN t.amount
+        WHEN t.type IN ('income', 'transfer_in', 'adjustment_in', 'debt_in') THEN t.amount
         ELSE -(t.amount + t.fee_amount)
       END
     ), 0) AS expected

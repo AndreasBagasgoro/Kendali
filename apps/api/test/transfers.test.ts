@@ -54,6 +54,8 @@ it('memindahkan uang; biaya admin hanya mengurangi akun asal', async () => {
   const { status, data } = await create();
   expect(status).toBe(201);
   expect(data).toEqual({
+    source: null,
+    contactName: null,
     transactionId: expect.any(String),
     type: 'transfer_out',
     accountId: bca,

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { bodyError, choice, emptyChanges, hasChanges, id, name, unionError } from './fields';
+import { bodyError, choice, emptyChanges, hasChanges, id, name, note, unionError } from './fields';
 import { balanceSchema, feeSchema, moneySchema } from './money';
 
 function isRealDate(value: string): boolean {
@@ -76,12 +76,7 @@ const common = {
   accountId: id('Akun'),
   amount: moneySchema,
   txDate: dateSchema,
-  note: z
-    .string({ invalid_type_error: 'Catatan harus berupa teks' })
-    .trim()
-    .max(500, 'Catatan maksimal 500 karakter')
-    .nullish()
-    .transform((value) => value || null),
+  note,
 };
 
 export const transactionInputSchema = z
@@ -118,7 +113,7 @@ export const listTransactionsSchema = z
     ...period,
     accountId: id('Akun').optional(),
     categoryId: id('Kategori').optional(),
-    type: choice('Jenis transaksi', ['income', 'expense', 'transfer', 'adjustment']).optional(),
+    type: choice('Jenis transaksi', ['income', 'expense', 'transfer', 'adjustment', 'debt']).optional(),
     cursor: z.string().max(200, 'Penanda halaman tidak valid').optional(),
     limit: z.coerce
       .number({ invalid_type_error: 'Limit harus berupa angka' })

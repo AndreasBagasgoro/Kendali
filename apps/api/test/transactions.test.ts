@@ -55,6 +55,8 @@ describe('catat', () => {
     const { status, data } = await create();
     expect(status).toBe(201);
     expect(data).toEqual({
+      source: null,
+      contactName: null,
       transactionId: expect.any(String),
       type: 'expense',
       accountId: bca,

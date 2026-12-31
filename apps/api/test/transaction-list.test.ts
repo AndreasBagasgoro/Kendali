@@ -61,6 +61,8 @@ describe('riwayat', () => {
     expect(data.items.map((item: { note: string }) => item.note)).toEqual(['kopi', 'soto', 'isi', 'gaji', 'lama']);
     expect(data.nextCursor).toBeNull();
     expect(data.items[2]).toEqual({
+      source: null,
+      contactName: null,
       transactionId: expect.any(String),
       type: 'transfer_out',
       accountId: bca,

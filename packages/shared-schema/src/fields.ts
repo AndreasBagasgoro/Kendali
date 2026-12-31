@@ -13,6 +13,13 @@ export const name = z
   .min(1, 'Nama wajib diisi')
   .max(100, 'Nama maksimal 100 karakter');
 
+export const note = z
+  .string({ invalid_type_error: 'Catatan harus berupa teks' })
+  .trim()
+  .max(500, 'Catatan maksimal 500 karakter')
+  .nullish()
+  .transform((value) => value || null);
+
 /** Huruf kecil, supaya dua penulisan UUID yang sama tidak dianggap berbeda. */
 export const id = (label: string) =>
   z
