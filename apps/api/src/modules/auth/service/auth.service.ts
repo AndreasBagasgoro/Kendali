@@ -34,7 +34,14 @@ export function verifyAccessToken(token: string): { sub: string } {
 
 // ── Register ──
 
+function assertRegistrationOpen(): void {
+  if (!getConfig().isRegistrationOpen) {
+    throw new AppError(403, 'REGISTRATION_CLOSED', 'Pendaftaran sedang ditutup');
+  }
+}
+
 export async function register(data: { email: string; name: string; password: string }) {
+  assertRegistrationOpen();
   const existing = await usersModule.getUserByEmail(data.email);
   if (existing) {
     throw new AppError(409, 'EMAIL_TAKEN', 'Email sudah terdaftar');
@@ -274,6 +281,7 @@ async function findOrCreateGoogleUser(profile: GoogleProfile) {
     }
 
     const existing = await usersModule.getUserByEmail(profile.email, tx);
+    if (!existing) assertRegistrationOpen();
     const user = existing ?? (await usersModule.createNewUser(profile, tx));
     await repo.createAuthIdentity(googleIdentity(user.userId, profile), tx);
     return { userId: user.userId, isNew: !existing };

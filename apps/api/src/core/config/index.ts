@@ -7,6 +7,8 @@ export interface AppConfig {
   googleWebClientId: string;
   port: number;
   isProduction: boolean;
+  /** Bila `false`, hanya pengguna yang sudah terdaftar yang bisa masuk. */
+  isRegistrationOpen: boolean;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv): AppConfig {
@@ -20,12 +22,15 @@ export function loadConfig(env: NodeJS.ProcessEnv): AppConfig {
     throw new Error('JWT_SECRET wajib diisi, minimal 32 karakter');
   }
 
+  const isProduction = env.NODE_ENV === 'production';
   return {
     databaseUrl,
     jwtSecret,
     googleWebClientId: env.GOOGLE_CLIENT_ID ?? '',
     port: Number(env.PORT) || 3000,
-    isProduction: env.NODE_ENV === 'production',
+    isProduction,
+    // Server online harus membukanya dengan sengaja.
+    isRegistrationOpen: isProduction ? env.REGISTRATION_OPEN === 'true' : env.REGISTRATION_OPEN !== 'false',
   };
 }
 
