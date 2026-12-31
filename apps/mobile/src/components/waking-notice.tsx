@@ -2,6 +2,7 @@ import { ActivityIndicator, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useIsWaking } from '@/lib/wake-server';
 import { Glow, Gradient } from './gradients';
+import { Logo } from './logo';
 
 function Notice() {
   return (
@@ -25,9 +26,9 @@ export function WakingScreen() {
     <View className="flex-1 justify-center bg-[#144777] px-5">
       <Gradient name="background" />
       <Glow />
-      <Text accessibilityRole="header" className="mb-6 text-center font-display text-title text-on-blue">
-        Kendali
-      </Text>
+      <View className="mb-8 items-center">
+        <Logo height={44} />
+      </View>
       <Notice />
     </View>
   );

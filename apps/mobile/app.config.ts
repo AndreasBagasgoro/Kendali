@@ -17,15 +17,18 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   android: {
     package: 'com.kendali.app',
     adaptiveIcon: {
-      backgroundColor: '#E6F4FE',
+      backgroundColor: '#1D3185',
       foregroundImage: './assets/android-icon-foreground.png',
       backgroundImage: './assets/android-icon-background.png',
       monochromeImage: './assets/android-icon-monochrome.png',
     },
   },
+  web: { favicon: './assets/favicon.png' },
   plugins: [
     'expo-router',
     'expo-secure-store',
+    // Android memotong gambar menjadi lingkaran selebar 192, jadi simbol harus muat di dalamnya.
+    ['expo-splash-screen', { image: './assets/splash-icon.png', imageWidth: 150, backgroundColor: '#0B2C57' }],
     ...(iosUrlScheme
       ? [['@react-native-google-signin/google-signin', { iosUrlScheme }] as [string, unknown]]
       : []),

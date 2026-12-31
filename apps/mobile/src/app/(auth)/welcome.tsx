@@ -4,6 +4,7 @@ import { Text, View } from 'react-native';
 import { Button } from '@/components/button';
 import { ErrorMessage } from '@/components/error-message';
 import { GoogleButton } from '@/components/google-button';
+import { Logo } from '@/components/logo';
 import { GlassPanel, Screen } from '@/components/screen';
 import { SignInLink } from '@/components/sign-in-link';
 import { formError } from '@/lib/form-error';
@@ -47,7 +48,7 @@ export default function Welcome() {
     <Screen
       header={
         <View className="gap-6 pb-10">
-          <Text className="font-strong text-heading text-on-blue">Kendali</Text>
+          <Logo height={32} />
           <SamplePanel />
         </View>
       }

@@ -1,10 +1,11 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Text } from 'react-native';
+import { Alert, Text, View } from 'react-native';
 import { Button } from '@/components/button';
 import { ConfirmSheet } from '@/components/confirm-sheet';
 import { ErrorMessage } from '@/components/error-message';
 import { Group, Row } from '@/components/list';
+import { Logo } from '@/components/logo';
 import { Screen } from '@/components/screen';
 import { linkGoogle } from '@/lib/account';
 import { logout, logoutAll } from '@/lib/auth';
@@ -119,6 +120,10 @@ export default function Settings() {
           onPress={() => setConfirming(true)}
         />
       </Group>
+
+      <View className="items-center py-4">
+        <Logo height={26} tone="dark" />
+      </View>
 
       <ConfirmSheet
         isOpen={isConfirming}
