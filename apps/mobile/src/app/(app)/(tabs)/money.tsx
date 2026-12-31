@@ -20,6 +20,7 @@ import {
 function DebtSection() {
   const router = useRouter();
   const contacts = useContacts();
+  const isNew = contacts.data?.length === 0;
   const open = () => router.push('/debts');
   const receivable = addMoney(contacts.data?.map((contact) => contact.receivable) ?? []);
   const payable = addMoney(contacts.data?.map((contact) => contact.payable) ?? []);
@@ -27,9 +28,9 @@ function DebtSection() {
     <View>
       <SectionTitle
         title="Utang-piutang"
-        action={contacts.data?.length ? 'Lihat semua' : undefined}
-        actionLabel="Lihat semua utang-piutang"
-        onAction={open}
+        action={contacts.data && (isNew ? 'Catat' : 'Lihat semua')}
+        actionLabel={isNew ? 'Catat utang-piutang' : 'Lihat semua utang-piutang'}
+        onAction={isNew ? () => router.push('/debt/new') : open}
       />
       {!contacts.data ? (
         <View className="gap-3">

@@ -1,5 +1,6 @@
 import { useRouter } from 'expo-router';
 import { Text, View } from 'react-native';
+import { Button } from '@/components/button';
 import { DebtRow } from '@/components/debt-row';
 import { ItemRow, SectionTitle } from '@/components/list';
 import { LoadState } from '@/components/load-state';
@@ -27,6 +28,7 @@ function ContactRow({ contact, openCount }: { contact: Contact; openCount: numbe
 }
 
 export default function Debts() {
+  const router = useRouter();
   const profile = useProfile();
   const contacts = useContacts();
   const debts = useDebts();
@@ -49,6 +51,7 @@ export default function Debts() {
         <Text className="font-regular text-body text-ink-soft">
           Uang yang kamu pinjamkan atau pinjam, juga bagian temanmu dari split bill, akan muncul di sini.
         </Text>
+        <Button title="Catat utang-piutang" onPress={() => router.push('/debt/new')} />
       </Screen>
     );
   }
@@ -95,6 +98,7 @@ export default function Debts() {
           <ContactRow key={contact.contactId} contact={contact} openCount={countOf(contact)} />
         ))}
       </View>
+      <Button variant="secondary" title="Catat utang-piutang" onPress={() => router.push('/debt/new')} />
     </Screen>
   );
 }

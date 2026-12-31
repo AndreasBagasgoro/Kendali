@@ -78,7 +78,7 @@ export function HabitCalendar({ habit, today, isBusy, onMark }: HabitCalendarPro
 
   return (
     <View className="gap-2">
-      <MonthGrid month={month} today={today} onChange={setMonth}>
+      <MonthGrid month={month} max={today} onChange={setMonth}>
         {(date) => {
           const day = dayOf.get(date);
           const mark = markOf(day);

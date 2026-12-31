@@ -27,7 +27,8 @@ export type Routes = Parameters<typeof fakeApi>[0];
 /** Membuka aplikasi seperti pengguna: dari layar pembuka, dengan atau tanpa sesi tersimpan. */
 export async function openApp(routes: Routes = {}, { session = false, url = '/' } = {}) {
   if (session) await secureSession.save('refresh-1');
-  const server = fakeApi({ ...home, ...routes });
+  // Objek yang sama, supaya rute yang diubah atau ditambah setelah dibuka ikut berlaku.
+  const server = fakeApi(Object.assign(routes, { ...home, ...routes }));
   const app = await renderRouter('./src/app', { initialUrl: url });
   await waitFor(() => expect(useSession.getState().status).not.toBe('loading'));
   return { server, app };

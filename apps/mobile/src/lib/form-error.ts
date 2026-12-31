@@ -7,6 +7,9 @@ const fieldOf: Record<string, string> = {
   EMAIL_TAKEN: 'email',
   WRONG_PASSWORD: 'oldPassword',
   CATEGORY_EXISTS: 'name',
+  CONTACT_EXISTS: 'name',
+  PAYMENT_TOO_LARGE: 'amount',
+  DATE_BEFORE_DEBT: 'txDate',
 };
 
 export function formError(error: unknown): FormErrors {

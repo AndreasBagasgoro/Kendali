@@ -76,6 +76,36 @@ export function Row(props: RowProps) {
   );
 }
 
+interface SwitchRowProps {
+  name: string;
+  detail: string;
+  value: boolean;
+  onChange: (value: boolean) => void;
+}
+
+/** Baris dengan sakelar; seluruh barisnya bisa ditekan. */
+export function SwitchRow({ name, detail, value, onChange }: SwitchRowProps) {
+  return (
+    <Pressable
+      accessibilityRole="switch"
+      accessibilityLabel={`${name}, ${detail}`}
+      accessibilityState={{ checked: value }}
+      onPress={() => onChange(!value)}
+      className="min-h-[60px] flex-row items-center gap-3 py-2 pr-1 active:opacity-60"
+    >
+      <View className="flex-1">
+        <Text className="font-strong text-body text-ink">{name}</Text>
+        <Text className="font-regular text-note text-ink-soft">{detail}</Text>
+      </View>
+      <View
+        className={`h-8 w-[52px] justify-center rounded-full border px-[3px] ${value ? 'items-end border-link bg-link' : 'items-start border-line bg-white'}`}
+      >
+        <View className={`h-6 w-6 rounded-full ${value ? 'bg-white' : 'bg-line'}`} />
+      </View>
+    </Pressable>
+  );
+}
+
 interface SectionTitleProps {
   title: string;
   action?: string;

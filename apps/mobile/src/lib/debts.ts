@@ -1,7 +1,10 @@
-import type { SplitPayer } from '@kendali/shared-schema';
-import { api } from './api';
+import type { CreateDebtInput, PaymentInput, SplitPayer, UpdateDebtInput } from '@kendali/shared-schema';
+import { api, ApiError } from './api';
 import { addDays, longDate, shortDate } from './date';
-import { addMoney, formatMoney, isZero } from './money';
+import { FINANCE, rememberAccount } from './finance';
+import { addMoney, formatMoney, isSameMoney, isZero } from './money';
+import { queryClient } from './query-client';
+import { saveTo, thenRefresh } from './save';
 
 export interface Contact {
   contactId: string;
@@ -66,6 +69,124 @@ export const getContact = (contactId: string) => api<ContactDetail>(`/contacts/$
 export const getDebts = () => api<Debt[]>('/debts');
 export const getDebt = (debtId: string) => api<DebtDetail>(`/debts/${debtId}`);
 export const getSplit = (splitBillId: string) => api<Split>(`/splits/${splitBillId}`);
+
+const sameName = (one: string, other: string) => one.trim().toLowerCase() === other.trim().toLowerCase();
+/** Besar kecil huruf tidak dibedakan, sama dengan API. */
+export const findByName = (contacts: Contact[], name: string) =>
+  contacts.find((contact) => sameName(contact.name, name));
+
+/** Teman yang baru dibuat, atau yang ternyata sudah ada dengan nama itu. */
+export async function createContact(name: string): Promise<Contact> {
+  let contact: Contact | undefined;
+  try {
+    contact = await api<Contact>('/contacts', { method: 'POST', body: { name } });
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.code !== 'CONTACT_EXISTS') throw error;
+    // Misalnya percobaan sebelumnya tersimpan, tetapi balasannya tidak sampai.
+    contact = findByName(await getContacts(), name);
+    if (!contact) throw error;
+  }
+  await saveTo(FINANCE, 'contacts', 'contactId', Promise.resolve(contact));
+  return contact;
+}
+
+export const renameContact = (contactId: string, name: string) =>
+  thenRefresh(
+    FINANCE,
+    api<Contact>(`/contacts/${contactId}`, { method: 'PATCH', body: { name } }).then((saved) => {
+      queryClient.setQueryData<ContactDetail>([FINANCE, 'contact', contactId], (old) => old && { ...old, ...saved });
+    }),
+  );
+
+/** Menghapus; yang sudah tidak ada dianggap berhasil, misalnya karena balasan sebelumnya tidak sampai. */
+async function remove(path: string, missingCode: string): Promise<void> {
+  try {
+    await api(path, { method: 'DELETE' });
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.code !== missingCode) throw error;
+  }
+}
+
+/** Hanya untuk teman yang belum punya catatan. */
+export const deleteContact = (contactId: string) =>
+  thenRefresh(FINANCE, remove(`/contacts/${contactId}`, 'CONTACT_NOT_FOUND'));
+
+const isSavedDebt = (saved: Debt, input: CreateDebtInput) =>
+  saved.direction === input.direction &&
+  saved.contactId === input.contactId &&
+  saved.accountId === input.accountId &&
+  saved.txDate === input.txDate &&
+  saved.dueDate === input.dueDate &&
+  saved.note === input.note &&
+  isSameMoney(saved.amount, input.amount);
+
+const removeDebt = (debtId: string) => remove(`/debts/${debtId}`, 'DEBT_NOT_FOUND');
+
+async function recordDebt(input: CreateDebtInput): Promise<void> {
+  const send = () => api<Debt>('/debts', { method: 'POST', body: input });
+  const saved = await send();
+  if (!isSavedDebt(saved, input)) {
+    // Kiriman sebelumnya ternyata tersimpan, tetapi isiannya sudah diubah sejak itu.
+    await removeDebt(saved.debtId);
+    await send();
+  }
+  if (input.accountId) await rememberAccount(input.accountId);
+}
+
+/** Aman diulang dengan `clientRequestId` yang sama: utangnya tetap satu. */
+export const createDebt = (input: CreateDebtInput) => thenRefresh(FINANCE, recordDebt(input));
+
+/** Menampilkan jawaban server langsung di detail utang, lalu memuat ulang sisanya. */
+const saveDebt = (debtId: string, request: Promise<DebtDetail>) =>
+  thenRefresh(
+    FINANCE,
+    request.then((saved) => {
+      queryClient.setQueryData([FINANCE, 'debt', debtId], saved);
+    }),
+  );
+
+export const updateDebt = (debtId: string, input: UpdateDebtInput) =>
+  saveDebt(debtId, api<DebtDetail>(`/debts/${debtId}`, { method: 'PUT', body: input }));
+
+/** Hanya untuk utang yang belum punya pembayaran. */
+export const deleteDebt = (debtId: string) => thenRefresh(FINANCE, removeDebt(debtId));
+
+const removePayment = (debtId: string, paymentId: string) =>
+  api<DebtDetail>(`/debts/${debtId}/payments/${paymentId}`, { method: 'DELETE' });
+
+const isSavedPayment = (saved: Payment, input: PaymentInput) =>
+  saved.kind === input.kind &&
+  saved.txDate === input.txDate &&
+  isSameMoney(saved.amount, input.amount) &&
+  (input.kind === 'payment' ? saved.accountId === input.accountId : saved.categoryId === input.categoryId);
+
+async function recordPayment(debtId: string, input: PaymentInput, knownIds: string[]): Promise<DebtDetail> {
+  const send = () => api<DebtDetail>(`/debts/${debtId}/payments`, { method: 'POST', body: input });
+  const saved = await send();
+  const added = saved.payments.filter(({ paymentId }) => !knownIds.includes(paymentId));
+  if (added.length !== 1 || isSavedPayment(added[0], input)) return saved;
+  // Kiriman sebelumnya ternyata tersimpan, tetapi isiannya sudah diubah sejak itu.
+  await removePayment(debtId, added[0].paymentId);
+  return send();
+}
+
+/**
+ * Aman diulang dengan `clientRequestId` yang sama: pembayarannya tetap satu.
+ * `knownIds`: pembayaran yang sudah ada sebelum kiriman pertama.
+ */
+export const addPayment = (debtId: string, input: PaymentInput, knownIds: string[]) =>
+  saveDebt(debtId, recordPayment(debtId, input, knownIds));
+
+async function erasePayment(debtId: string, paymentId: string): Promise<DebtDetail> {
+  try {
+    return await removePayment(debtId, paymentId);
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.code !== 'PAYMENT_NOT_FOUND') throw error;
+    return getDebt(debtId);
+  }
+}
+
+export const deletePayment = (debtId: string, paymentId: string) => saveDebt(debtId, erasePayment(debtId, paymentId));
 
 export const isSettled = (debt: Debt) => isZero(debt.remaining);
 export const directionNames = { receivable: 'Piutang', payable: 'Utang' };

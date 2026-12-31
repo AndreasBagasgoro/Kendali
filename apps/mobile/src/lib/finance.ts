@@ -11,7 +11,7 @@ import type {
   UpdateCategoryInput,
 } from '@kendali/shared-schema';
 import { api, ApiError } from './api';
-import { subtractMoney } from './money';
+import { isSameMoney } from './money';
 import { queryClient } from './query-client';
 import { saveTo, thenRefresh } from './save';
 
@@ -112,8 +112,6 @@ export const deleteCategory = (categoryId: string, moveTo?: string) =>
 
 export const getTransaction = (transactionId: string) => api<Transaction>(`/transactions/${transactionId}`);
 
-const isSameMoney = (one: string, other: string) => subtractMoney(one, other) === '0.00';
-
 /** Apakah transaksi yang tersimpan sama dengan isian pengguna. */
 function isSaved(saved: Transaction, input: TransactionInput): boolean {
   const target =
@@ -165,4 +163,4 @@ const LAST_ACCOUNT = 'kendali.last-account';
 
 /** Akun yang terakhir dipakai mencatat. Hanya kemudahan, jadi kegagalan penyimpanan diabaikan. */
 export const getLastAccount = () => AsyncStorage.getItem(LAST_ACCOUNT).catch(() => null);
-const rememberAccount = (accountId: string) => AsyncStorage.setItem(LAST_ACCOUNT, accountId).catch(() => undefined);
+export const rememberAccount = (accountId: string) => AsyncStorage.setItem(LAST_ACCOUNT, accountId).catch(() => undefined);

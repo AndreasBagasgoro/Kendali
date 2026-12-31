@@ -31,14 +31,15 @@ function MonthButton({ icon, label, isDisabled, onPress }: {
 interface MonthGridProps {
   /** YYYY-MM */
   month: string;
-  today: string;
+  /** Tanggal terakhir; bulan sesudahnya tidak bisa dibuka. */
+  max: string;
   onChange: (month: string) => void;
   /** Isi kotak satu tanggal, setinggi 44. */
   children: (date: string) => ReactNode;
 }
 
-/** Kerangka kalender satu bulan, dari Senin sampai Minggu. Tidak bisa melewati bulan ini. */
-export function MonthGrid({ month, today, onChange, children }: MonthGridProps) {
+/** Kerangka kalender satu bulan, dari Senin sampai Minggu. */
+export function MonthGrid({ month, max, onChange, children }: MonthGridProps) {
   return (
     <>
       <View className="flex-row items-center">
@@ -58,7 +59,7 @@ export function MonthGrid({ month, today, onChange, children }: MonthGridProps) 
         <MonthButton
           icon="next"
           label="Bulan berikutnya"
-          isDisabled={month >= today.slice(0, 7)}
+          isDisabled={month >= max.slice(0, 7)}
           onPress={() => onChange(shiftMonth(month, 1))}
         />
       </View>
@@ -84,31 +85,36 @@ export function MonthGrid({ month, today, onChange, children }: MonthGridProps) 
 
 interface CalendarProps {
   value: string;
-  /** Tanggal terakhir yang bisa dipilih. */
   today: string;
+  min?: string;
+  /** Tanggal terakhir yang bisa dipilih; biasanya hari ini. */
+  max?: string;
+  shortcuts?: { label: string; date: string }[];
   onSelect: (date: string) => void;
 }
 
-/** Kalender untuk memilih satu tanggal, paling lambat hari ini. */
-export function Calendar({ value, today, onSelect }: CalendarProps) {
+const recentDays = (today: string) => [
+  { label: 'Hari ini', date: today },
+  { label: 'Kemarin', date: addDays(today, -1) },
+];
+
+/** Kalender untuk memilih satu tanggal. */
+export function Calendar(props: CalendarProps) {
+  const { value, today, min = '', max = today, shortcuts = recentDays(today), onSelect } = props;
   const [month, setMonth] = useState(value.slice(0, 7));
-  const shortcuts = [
-    { label: 'Hari ini', date: today },
-    { label: 'Kemarin', date: addDays(today, -1) },
-  ];
   return (
     <>
-      <MonthGrid month={month} today={today} onChange={setMonth}>
+      <MonthGrid month={month} max={max} onChange={setMonth}>
         {(date) => {
           const isSelected = date === value;
-          const isFuture = date > today;
+          const isDisabled = date > max || date < min;
           return (
             <Pressable
               testID={date}
               accessibilityRole="button"
               accessibilityLabel={fullDate(date)}
-              accessibilityState={{ selected: isSelected, disabled: isFuture }}
-              disabled={isFuture}
+              accessibilityState={{ selected: isSelected, disabled: isDisabled }}
+              disabled={isDisabled}
               onPress={() => onSelect(date)}
               className="flex-1 items-center justify-center active:opacity-60"
             >
@@ -116,7 +122,7 @@ export function Calendar({ value, today, onSelect }: CalendarProps) {
                 {isSelected && <Gradient name="action" radius={999} />}
                 <Text
                   maxFontSizeMultiplier={1.5}
-                  className={`font-strong text-body ${isSelected ? 'text-white' : isFuture ? 'text-ink-soft/50' : 'text-ink'}`}
+                  className={`font-strong text-body ${isSelected ? 'text-white' : isDisabled ? 'text-ink-soft/50' : 'text-ink'}`}
                 >
                   {Number(date.slice(8))}
                 </Text>
@@ -126,7 +132,7 @@ export function Calendar({ value, today, onSelect }: CalendarProps) {
         }}
       </MonthGrid>
       <View className="flex-row flex-wrap gap-2">
-        {shortcuts.map(({ label, date }) => {
+        {shortcuts.filter(({ date }) => date >= min && date <= max).map(({ label, date }) => {
           const isSelected = date === value;
           return (
             <Pressable

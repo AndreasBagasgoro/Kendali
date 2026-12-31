@@ -21,6 +21,9 @@ export const subtractMoney = (value: string, other: string): string =>
 
 export const isZero = (value: string): boolean => toCents(value) === BigInt(0);
 
+/** Sama nilainya, walau ditulis berbeda: "50000" dan "50000.00". */
+export const isSameMoney = (one: string, other: string): boolean => toCents(one) === toCents(other);
+
 const groupThousands = (digits: string) => digits.replace(/\B(?=(\d{3})+$)/g, '.');
 
 /** "150000.00" menjadi "Rp150.000". Sen hanya ditulis bila ada. */
