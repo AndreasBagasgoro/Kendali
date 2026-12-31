@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import { Text, View } from 'react-native';
-import { Button } from '@/components/button';
 import { HabitRow } from '@/components/habit-row';
+import { HabitInvitation } from '@/components/invitation';
 import { Group, Row, SectionTitle } from '@/components/list';
 import { LoadState } from '@/components/load-state';
 import { Screen } from '@/components/screen';
@@ -32,13 +32,7 @@ export default function Habits() {
   if (habits.data.length === 0) {
     return (
       <Screen hasTabBar header={header}>
-        <Text accessibilityRole="header" className="font-strong text-heading text-ink">
-          Mulai dengan satu habit kecil
-        </Text>
-        <Text className="font-regular text-body text-ink-soft">
-          Misalnya jalan pagi atau membaca 10 halaman. Tandai setiap kali selesai.
-        </Text>
-        <Button title="Tambah habit" onPress={addHabit} />
+        <HabitInvitation />
       </Screen>
     );
   }

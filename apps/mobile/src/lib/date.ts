@@ -55,6 +55,12 @@ export function monthCells(month: string): (string | null)[] {
   return [...Array<null>(blanks).fill(null), ...Array.from({ length }, (_, day) => addDays(first, day))];
 }
 
+/** "Minggu, 20 Desember" */
+export const weekdayDate = (date: string): string =>
+  new Intl.DateTimeFormat('id-ID', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(
+    utc(date),
+  );
+
 /** Judul kelompok riwayat: "Hari ini, 20 Desember" atau "Sabtu, 19 Desember". */
 export function dayTitle(date: string, today: string): string {
   const isThisYear = date.slice(0, 4) === today.slice(0, 4);

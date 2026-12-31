@@ -2,12 +2,13 @@ import '../global.css';
 import { PlusJakartaSans_400Regular } from '@expo-google-fonts/plus-jakarta-sans/400Regular';
 import { PlusJakartaSans_600SemiBold } from '@expo-google-fonts/plus-jakarta-sans/600SemiBold';
 import { PlusJakartaSans_700Bold } from '@expo-google-fonts/plus-jakarta-sans/700Bold';
-import { QueryClientProvider } from '@tanstack/react-query';
+import { focusManager, QueryClientProvider } from '@tanstack/react-query';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
+import { AppState } from 'react-native';
 import { restoreSession } from '@/lib/auth';
 import { queryClient } from '@/lib/query-client';
 import { useSession } from '@/stores/session';
@@ -27,6 +28,15 @@ export default function RootLayout() {
   useEffect(() => {
     // Bila penyimpanan ponsel gagal dibaca, aplikasi tetap terbuka dengan pilihan coba lagi.
     restoreSession().catch(() => useSession.setState({ status: 'offline' }));
+  }, []);
+
+  useEffect(() => {
+    // Membuka aplikasi lagi memuat ulang data yang sedang tampil.
+    const app = AppState.addEventListener('change', (state) => focusManager.setFocused(state === 'active'));
+    return () => {
+      app.remove();
+      focusManager.setFocused(undefined);
+    };
   }, []);
 
   useEffect(() => {

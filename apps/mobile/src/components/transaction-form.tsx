@@ -66,7 +66,6 @@ export function TransactionForm(props: TransactionFormProps) {
 
   function selectAccount(accountId: string) {
     const { accountId: oldFrom, toAccountId: oldTo } = values;
-    // Memilih akun yang sudah ada di sisi lain menukar keduanya.
     if (sheet === 'toAccountId') {
       change({ toAccountId: accountId, accountId: accountId === oldFrom ? oldTo : oldFrom });
     } else {

@@ -8,8 +8,15 @@ import { ItemRow } from './list';
 import { MarkButton } from './mark-button';
 import { FieldError } from './text-field';
 
+interface HabitRowProps {
+  habit: Habit;
+  today: string;
+  /** Keterangan di bawah nama; biasanya jadwalnya. */
+  detail?: string;
+}
+
 /** Baris habit: menekannya membuka detail, tombol di kanannya menandai hari ini. */
-export function HabitRow({ habit, today }: { habit: Habit; today: string }) {
+export function HabitRow({ habit, today, detail }: HabitRowProps) {
   const router = useRouter();
   const { errors, isBusy, run } = useAction();
   const { habitId, name, icon, schedule } = habit;
@@ -21,7 +28,7 @@ export function HabitRow({ habit, today }: { habit: Habit; today: string }) {
           <ItemRow
             icon={habitIconLooks[icon].icon}
             name={name}
-            detail={scheduleText(schedule)}
+            detail={detail ?? scheduleText(schedule)}
             onPress={() => router.push({ pathname: '/habit/[id]', params: { id: habitId } })}
           >
             {!isDue && <Icon name="next" color="#3A4C6E" />}

@@ -1,8 +1,9 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useSession } from '../stores/session';
 import { getProfile, getSignInMethods } from './account';
 import { restoreSession } from './auth';
+import { subscribeClock } from './clock';
 import { todayDate } from './date';
 import {
   FINANCE,
@@ -83,10 +84,20 @@ export const useTransaction = (transactionId: string) =>
 export const useLastAccount = () =>
   useQuery({ queryKey: ['last-account'], queryFn: getLastAccount, gcTime: 0 });
 
-/** Tanggal hari ini bagi pengguna; kosong selama profilnya belum dimuat. */
+/** Tanggal hari ini bagi pengguna, ikut berganti lewat tengah malam; kosong selama profilnya belum dimuat. */
 export function useToday(): string | undefined {
   const { data: profile } = useProfile();
-  return profile && todayDate(profile.timezone);
+  return useSyncExternalStore(subscribeClock, () => profile && todayDate(profile.timezone));
+}
+
+/** Status habit "hari ini" dihitung server, jadi perlu dimuat ulang setiap kali harinya berganti. */
+export function useDayChange() {
+  const today = useToday();
+  const previous = useRef(today);
+  useEffect(() => {
+    if (previous.current && today !== previous.current) void queryClient.invalidateQueries({ queryKey: [HABITS] });
+    previous.current = today;
+  }, [today]);
 }
 
 /** Pemasukan dan pengeluaran sejak tanggal 1 bulan ini. */
@@ -96,6 +107,28 @@ export function useMonthSummary() {
   return useQuery({
     queryKey: [FINANCE, 'summary', today],
     queryFn: () => getSummary(`${today!.slice(0, 8)}01`, today!),
+    enabled: isSignedIn && today !== undefined,
+  });
+}
+
+/** Pemasukan dan pengeluaran hari ini. */
+export function useDaySummary() {
+  const isSignedIn = useIsSignedIn();
+  const today = useToday();
+  return useQuery({
+    queryKey: [FINANCE, 'summary', 'day', today],
+    queryFn: () => getSummary(today!, today!),
+    enabled: isSignedIn && today !== undefined,
+  });
+}
+
+/** Lima transaksi terbaru hari ini. */
+export function useDayTransactions() {
+  const isSignedIn = useIsSignedIn();
+  const today = useToday();
+  return useQuery({
+    queryKey: [FINANCE, 'transactions', 'day', today],
+    queryFn: () => getTransactions({ from: today, to: today, limit: 5 }),
     enabled: isSignedIn && today !== undefined,
   });
 }

@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import { Text, View } from 'react-native';
 import { accountTypeLooks } from '@/components/account-type-field';
-import { Button } from '@/components/button';
+import { AccountInvitation } from '@/components/invitation';
 import { Group, ItemRow, Row, SectionTitle } from '@/components/list';
 import { LoadState } from '@/components/load-state';
 import { GlassPanel, Screen } from '@/components/screen';
@@ -75,15 +75,7 @@ export default function Money() {
       }
     >
       {isNew ? (
-        <>
-          <Text accessibilityRole="header" className="font-strong text-heading text-ink">
-            Mulai dengan akun pertamamu
-          </Text>
-          <Text className="font-regular text-body text-ink-soft">
-            Akun adalah tempat uangmu disimpan, misalnya rekening bank, dompet digital, atau uang tunai.
-          </Text>
-          <Button title="Tambah akun" onPress={addAccount} />
-        </>
+        <AccountInvitation />
       ) : (
         <>
           <View>

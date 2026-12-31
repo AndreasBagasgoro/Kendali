@@ -14,12 +14,3 @@ export function timezoneOptions(current: string) {
   const zones = [...new Set([...Object.keys(indonesian), current, device])].filter(Boolean);
   return zones.map((value) => ({ value, label: indonesian[value] ?? cityOf(value) }));
 }
-
-/** Tanggal hari ini menurut zona waktu pengguna, misalnya "Minggu, 20 Desember". */
-export const todayIn = (timezone: string, now = new Date()) =>
-  new Intl.DateTimeFormat('id-ID', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    timeZone: timezone,
-  }).format(now);

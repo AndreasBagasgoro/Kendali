@@ -20,6 +20,8 @@ function history(reply: (query: Record<string, string>) => ReturnType<typeof ok>
   const routes = financeApi([bca, gopay], [], [salary, food]);
   const queries: Record<string, string>[] = [];
   routes['GET /transactions'] = (_body, _headers, query) => {
+    // Layar "Hari ini" di bawahnya meminta beberapa transaksi hari ini; itu bukan riwayat.
+    if (query.limit && query.from) return page([]);
     queries.push(query);
     return reply(query);
   };
