@@ -26,5 +26,15 @@ Push ke branch `mobile` langsung mengganti server, jadi urutannya:
    `DATABASE_URL="<alamat direct>" pnpm run db:migrate`
 2. Push branch `mobile`.
 
-Pendaftaran akun baru tertutup. Untuk membukanya, tambahkan `REGISTRATION_OPEN=true` di
-Environment Variables pada dashboard Vercel lalu Redeploy. Setelah selesai, hapus dan Redeploy lagi.
+Pendaftaran akun baru tertutup. Untuk membukanya, isi `REGISTRATION_OPEN=true` di
+Environment Variables pada dashboard Vercel lalu Redeploy. Setelah selesai, ganti ke `false` dan Redeploy lagi.
+
+### Cadangan data
+
+Dari root repo, di Git Bash, dengan Docker menyala: `bash scripts/cadangkan-neon.sh`. Hasilnya di
+`data/cadangan/` dan tidak ikut git. Untuk memulihkan ke database **kosong**:
+
+```bash
+gzip -dc data/cadangan/<berkas>.sql.gz | docker run --rm -i -e TUJUAN="<alamat database>" postgres:alpine \
+  sh -c 'psql -q --single-transaction -v ON_ERROR_STOP=1 "$TUJUAN"'
+```
