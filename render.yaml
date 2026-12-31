@@ -1,0 +1,21 @@
+# Setelan API di Render. Cara memakainya ada di apps/api/README.md.
+services:
+  - type: web
+    name: kendali-api
+    runtime: docker
+    plan: free
+    region: singapore
+    branch: mobile
+    dockerfilePath: ./apps/api/Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/v1/health
+    # Migrasi database dijalankan lebih dulu dari komputer, baru server diganti lewat dashboard.
+    autoDeployTrigger: 'off'
+    envVars:
+      - key: NODE_ENV
+        value: production
+      # Alamat Neon yang memuat "-pooler". Diisi di dashboard.
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
