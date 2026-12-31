@@ -19,12 +19,12 @@ pnpm run typecheck
 
 ## Server online
 
-API berjalan di Render (`render.yaml` di root repo) dan datanya di Neon. Setiap kali ada perubahan:
+API berjalan di Vercel (`vercel.json`, pintu masuknya `src/vercel.ts`) dan datanya di Neon.
+Push ke branch `mobile` langsung mengganti server, jadi urutannya:
 
 1. Bila ada migrasi baru, jalankan dulu ke Neon memakai alamat *direct* (tanpa `-pooler`):
    `DATABASE_URL="<alamat direct>" pnpm run db:migrate`
 2. Push branch `mobile`.
-3. Di dashboard Render, tekan Manual Deploy.
 
 Pendaftaran akun baru tertutup. Untuk membukanya, tambahkan `REGISTRATION_OPEN=true` di
-Environment pada dashboard Render, lalu hapus lagi setelah selesai.
+Environment Variables pada dashboard Vercel lalu Redeploy. Setelah selesai, hapus dan Redeploy lagi.
