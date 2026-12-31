@@ -5,6 +5,7 @@ import { getProfile, getSignInMethods } from './account';
 import { restoreSession } from './auth';
 import { subscribeClock } from './clock';
 import { todayDate } from './date';
+import { getContact, getContacts, getDebt, getDebts, getSplit } from './debts';
 import {
   FINANCE,
   getAccounts,
@@ -36,6 +37,31 @@ export const useTransactions = (filter: TransactionFilter) =>
   useQuery({
     queryKey: [FINANCE, 'transactions', filter],
     queryFn: () => getTransactions(filter),
+    enabled: useIsSignedIn(),
+  });
+
+// Utang dan split bill ikut berawalan FINANCE: setiap perubahannya juga mengubah saldo dan riwayat, dan sebaliknya.
+export const useContacts = () =>
+  useQuery({ queryKey: [FINANCE, 'contacts'], queryFn: getContacts, enabled: useIsSignedIn() });
+
+export const useContact = (contactId: string) =>
+  useQuery({
+    queryKey: [FINANCE, 'contact', contactId],
+    queryFn: () => getContact(contactId),
+    enabled: useIsSignedIn(),
+  });
+
+/** Hanya yang belum lunas. */
+export const useDebts = () =>
+  useQuery({ queryKey: [FINANCE, 'debts'], queryFn: getDebts, enabled: useIsSignedIn() });
+
+export const useDebt = (debtId: string) =>
+  useQuery({ queryKey: [FINANCE, 'debt', debtId], queryFn: () => getDebt(debtId), enabled: useIsSignedIn() });
+
+export const useSplit = (splitBillId: string) =>
+  useQuery({
+    queryKey: [FINANCE, 'split', splitBillId],
+    queryFn: () => getSplit(splitBillId),
     enabled: useIsSignedIn(),
   });
 

@@ -19,6 +19,8 @@ export const addMoney = (values: string[]): string =>
 export const subtractMoney = (value: string, other: string): string =>
   fromCents(toCents(value) - toCents(other));
 
+export const isZero = (value: string): boolean => toCents(value) === BigInt(0);
+
 const groupThousands = (digits: string) => digits.replace(/\B(?=(\d{3})+$)/g, '.');
 
 /** "150000.00" menjadi "Rp150.000". Sen hanya ditulis bila ada. */

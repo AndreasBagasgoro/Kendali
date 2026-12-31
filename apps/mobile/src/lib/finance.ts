@@ -32,8 +32,17 @@ export interface Category {
 
 export interface Transaction {
   transactionId: string;
-  type: 'income' | 'expense' | 'transfer_out' | 'transfer_in' | 'adjustment_in' | 'adjustment_out';
-  accountId: string;
+  type:
+    | 'income'
+    | 'expense'
+    | 'transfer_out'
+    | 'transfer_in'
+    | 'adjustment_in'
+    | 'adjustment_out'
+    | 'debt_in'
+    | 'debt_out';
+  /** Kosong bila uangnya tidak lewat akun, misalnya tagihan yang dibayar teman. */
+  accountId: string | null;
   /** Akun lawan, hanya untuk transfer. */
   counterpartAccountId: string | null;
   categoryId: string | null;
@@ -41,6 +50,10 @@ export interface Transaction {
   feeAmount: string;
   note: string | null;
   txDate: string;
+  /** Utang atau split bill yang menghasilkan transaksi ini; hanya bisa diubah dari sana. */
+  source: { type: 'debt' | 'split'; id: string } | null;
+  /** Teman dalam utangnya, atau teman yang membayar split bill-nya. */
+  contactName: string | null;
 }
 
 export interface TransactionFilter {

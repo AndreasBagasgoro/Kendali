@@ -4,22 +4,45 @@ import { accountTypeLooks } from '@/components/account-type-field';
 import { AccountInvitation } from '@/components/invitation';
 import { Group, ItemRow, Row, SectionTitle } from '@/components/list';
 import { LoadState } from '@/components/load-state';
-import { GlassPanel, Screen } from '@/components/screen';
+import { Screen } from '@/components/screen';
+import { SummaryPanel } from '@/components/summary-panel';
 import { TransactionList } from '@/components/transaction-list';
-import { addMoney, formatMoney } from '@/lib/money';
+import { addMoney, formatMoney, isZero } from '@/lib/money';
 import {
   useAccounts,
   useCategories,
+  useContacts,
   useMonthSummary,
   useProfile,
   useTransactions,
 } from '@/lib/queries';
 
-function MonthTotal({ label, amount }: { label: string; amount: string }) {
+function DebtSection() {
+  const router = useRouter();
+  const contacts = useContacts();
+  const open = () => router.push('/debts');
+  const receivable = addMoney(contacts.data?.map((contact) => contact.receivable) ?? []);
+  const payable = addMoney(contacts.data?.map((contact) => contact.payable) ?? []);
   return (
-    <View accessible accessibilityLabel={`${label}, ${formatMoney(amount)}`} className="min-w-[45%] flex-1">
-      <Text className="font-regular text-note text-on-blue">{label}</Text>
-      <Text className="font-strong text-note text-on-blue">{formatMoney(amount)}</Text>
+    <View>
+      <SectionTitle
+        title="Utang-piutang"
+        action={contacts.data?.length ? 'Lihat semua' : undefined}
+        actionLabel="Lihat semua utang-piutang"
+        onAction={open}
+      />
+      {!contacts.data ? (
+        <View className="gap-3">
+          <LoadState queries={[contacts]} message="Utang-piutang belum bisa dimuat." />
+        </View>
+      ) : isZero(receivable) && isZero(payable) ? (
+        <Text className="font-regular text-body text-ink-soft">Belum ada utang atau piutang yang perlu dilunasi.</Text>
+      ) : (
+        <Group>
+          <Row name="Piutang" value={formatMoney(receivable)} icon="next" onPress={open} />
+          <Row name="Utang" value={formatMoney(payable)} icon="next" onPress={open} />
+        </Group>
+      )}
     </View>
   );
 }
@@ -49,7 +72,7 @@ export default function Money() {
   const active = accounts.data.filter((account) => !account.isArchived);
   const archivedCount = accounts.data.length - active.length;
   const isNew = accounts.data.length === 0;
-  const total = formatMoney(addMoney(active.map((account) => account.currentBalance)));
+  const total = addMoney(active.map((account) => account.currentBalance));
   const addAccount = () => router.push('/account/new');
 
   return (
@@ -59,18 +82,18 @@ export default function Money() {
       header={
         <View className="gap-3 pb-5">
           {title}
-          <GlassPanel isCompact>
-            <Text className="font-strong text-body text-on-blue">Total saldo</Text>
-            <Text adjustsFontSizeToFit numberOfLines={1} className="font-display text-title text-on-blue">
-              {total}
-            </Text>
-            {!isNew && (
-              <View className="mt-3 flex-row flex-wrap gap-2">
-                <MonthTotal label="Masuk bulan ini" amount={summary.data.income} />
-                <MonthTotal label="Keluar bulan ini" amount={summary.data.expense} />
-              </View>
-            )}
-          </GlassPanel>
+          <SummaryPanel
+            label="Total saldo"
+            total={total}
+            figures={
+              isNew
+                ? []
+                : [
+                    { label: 'Masuk bulan ini', amount: summary.data.income },
+                    { label: 'Keluar bulan ini', amount: summary.data.expense },
+                  ]
+            }
+          />
         </View>
       }
     >
@@ -104,6 +127,7 @@ export default function Money() {
               />
             </Group>
           )}
+          <DebtSection />
           <View>
             <SectionTitle
               title="Transaksi terakhir"

@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { type Href, useRouter } from 'expo-router';
 import { Text } from 'react-native';
 import { shortDate } from '@/lib/date';
 import type { Account, Category, Transaction } from '@/lib/finance';
@@ -13,7 +13,7 @@ interface RowContext {
   today?: string;
 }
 
-const incoming: Transaction['type'][] = ['income', 'transfer_in', 'adjustment_in'];
+const incoming: Transaction['type'][] = ['income', 'transfer_in', 'adjustment_in', 'debt_in'];
 
 /** Judul bawaan, ikon, dan jenis singkat dari satu transaksi. */
 function lookOf(
@@ -32,12 +32,34 @@ function lookOf(
     case 'adjustment_in':
     case 'adjustment_out':
       return { name: 'Penyesuaian saldo', icon: 'adjust', kind: '' };
+    case 'debt_in':
+    case 'debt_out': {
+      const person = item.contactName && `${item.type === 'debt_in' ? 'Dari' : 'Ke'} ${item.contactName}`;
+      const isSplit = item.source?.type === 'split';
+      return {
+        name: item.note ?? 'Utang-piutang',
+        icon: isSplit ? 'split' : 'debt',
+        kind: person ?? (isSplit ? 'Talangan split bill' : ''),
+      };
+    }
     default: {
       const category = categories.find(({ categoryId }) => categoryId === item.categoryId);
       const name = category?.name ?? 'Tanpa kategori';
       return { name: item.note ?? name, icon: category?.icon ?? 'other', kind: item.note ? name : '' };
     }
   }
+}
+
+/** Asal uangnya: nama akun, atau penjelasan bila tidak lewat akun mana pun. */
+function placeOf(item: Transaction, accountName: (id: string | null) => string): string {
+  if (item.accountId) return accountName(item.accountId);
+  return item.source?.type === 'split' ? `Dibayar ${item.contactName}` : 'Diikhlaskan';
+}
+
+/** Membuka transaksinya, atau utang dan split bill yang menghasilkannya. */
+function hrefOf({ transactionId, source }: Transaction): Href {
+  if (!source) return { pathname: '/transaction/[id]', params: { id: transactionId } };
+  return { pathname: source.type === 'debt' ? '/debt/[id]' : '/split/[id]', params: { id: source.id } };
 }
 
 export function TransactionRow({ item, ...context }: RowContext & { item: Transaction }) {
@@ -49,7 +71,8 @@ export function TransactionRow({ item, ...context }: RowContext & { item: Transa
   const isIncoming = incoming.includes(item.type);
   const hasFee = item.type === 'transfer_out' && /[1-9]/.test(item.feeAmount);
   const detail = [
-    today ? kind : accountName(item.accountId),
+    (today || item.type.startsWith('debt')) && kind,
+    !today && placeOf(item, accountName),
     hasFee && `biaya ${formatMoney(item.feeAmount)}`,
     today && shortDate(item.txDate, today),
   ];
@@ -60,7 +83,7 @@ export function TransactionRow({ item, ...context }: RowContext & { item: Transa
       detail={detail.filter(Boolean).join(', ')}
       amount={formatMoney(isIncoming ? item.amount : `-${item.amount}`).replace(/^Rp/, '+Rp')}
       isIncome={isIncoming}
-      onPress={() => router.push({ pathname: '/transaction/[id]', params: { id: item.transactionId } })}
+      onPress={() => router.push(hrefOf(item))}
     />
   );
 }

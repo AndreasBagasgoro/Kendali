@@ -53,7 +53,7 @@ interface FilterContentProps extends Omit<FilterSheetProps, 'isOpen' | 'onClose'
 function FilterContent({ filter, accounts, categories, today, onApply, view, setView }: FilterContentProps) {
   const [draft, setDraft] = useState(filter);
   const { period, from, to, type, accountId, categoryId } = draft;
-  // Transfer dan penyesuaian saldo tidak punya kategori.
+  // Transfer, utang-piutang, dan penyesuaian saldo tidak punya kategori.
   const options = categories.filter((category) => !type || category.type === type);
 
   function change(changes: Partial<HistoryFilter>) {

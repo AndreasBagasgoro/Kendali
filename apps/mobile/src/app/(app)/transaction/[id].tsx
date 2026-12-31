@@ -1,14 +1,13 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Text } from 'react-native';
 import { Button } from '@/components/button';
 import { ConfirmSheet } from '@/components/confirm-sheet';
 import { ErrorMessage } from '@/components/error-message';
 import { Group, Row } from '@/components/list';
-import { LoadState } from '@/components/load-state';
+import { RecordFallback } from '@/components/record-fallback';
 import { BackHeader, Screen } from '@/components/screen';
 import { TransactionForm, type TransactionValues } from '@/components/transaction-form';
-import { ApiError } from '@/lib/api-error';
 import { longDate } from '@/lib/date';
 import { type Account, type Category, deleteTransaction, type Transaction, updateTransaction } from '@/lib/finance';
 import { formatMoney } from '@/lib/money';
@@ -47,12 +46,14 @@ function DeleteTransaction({ transactionId }: { transactionId: string }) {
 /** Transfer selalu diubah dari sisi akun asal, walau dibuka dari akun tujuan. */
 function valuesOf(item: Transaction, type: TransactionValues['type']): TransactionValues {
   const counterpart = item.counterpartAccountId ?? '';
+  // Hanya transaksi dari utang atau split bill yang tidak punya akun, dan itu tidak dibuka di sini.
+  const accountId = item.accountId ?? '';
   const isReceiver = item.type === 'transfer_in';
   return {
     type,
     amount: item.amount,
-    accountId: isReceiver ? counterpart : item.accountId,
-    toAccountId: isReceiver ? item.accountId : counterpart,
+    accountId: isReceiver ? counterpart : accountId,
+    toAccountId: isReceiver ? accountId : counterpart,
     categoryId: item.categoryId ?? '',
     feeAmount: item.feeAmount,
     txDate: item.txDate,
@@ -116,6 +117,11 @@ export default function TransactionPage() {
   const categories = useCategories();
   const today = useToday();
 
+  const source = transaction.data?.source;
+  if (source) {
+    const pathname = source.type === 'debt' ? '/debt/[id]' : '/split/[id]';
+    return <Redirect href={{ pathname, params: { id: source.id } }} />;
+  }
   if (transaction.data && accounts.data && categories.data && today) {
     return (
       <TransactionDetail
@@ -127,15 +133,5 @@ export default function TransactionPage() {
     );
   }
 
-  const { error } = transaction;
-  const isMissing = error instanceof ApiError && error.code === 'TRANSACTION_NOT_FOUND';
-  return (
-    <Screen header={<BackHeader title="Transaksi" />}>
-      {isMissing ? (
-        <Text className="font-regular text-body text-ink">{error.message}</Text>
-      ) : (
-        <LoadState queries={[profile, transaction, accounts, categories]} />
-      )}
-    </Screen>
-  );
+  return <RecordFallback title="Transaksi" record={transaction} others={[profile, accounts, categories]} />;
 }

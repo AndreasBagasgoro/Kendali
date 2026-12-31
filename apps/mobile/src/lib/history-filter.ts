@@ -26,6 +26,7 @@ export const filterTypes: { value: HistoryFilter['type']; label: string }[] = [
   { value: 'expense', label: 'Keluar' },
   { value: 'income', label: 'Masuk' },
   { value: 'transfer', label: 'Transfer' },
+  { value: 'debt', label: 'Utang-piutang' },
   { value: 'adjustment', label: 'Penyesuaian' },
 ];
 

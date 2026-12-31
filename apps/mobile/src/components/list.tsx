@@ -119,11 +119,17 @@ export function TextButton({ title, label = title, isBusy = false, onPress }: Te
 }
 
 interface ItemRowProps {
-  icon: IconName;
+  /** Tanpa ikon, lingkarannya berisi huruf pertama `person`. */
+  icon?: IconName;
+  person?: string;
   iconColor?: string;
   name: string;
   detail: string;
+  /** Keterangan yang perlu diperhatikan, misalnya lewat jatuh tempo. */
+  isUrgent?: boolean;
   amount?: string;
+  /** Keterangan di bawah `amount`. */
+  amountDetail?: string;
   isIncome?: boolean;
   isSelected?: boolean;
   onPress?: () => void;
@@ -131,27 +137,37 @@ interface ItemRowProps {
   children?: ReactNode;
 }
 
-/** Baris dengan ikon bulat: akun atau transaksi. */
+/** Baris dengan ikon bulat: akun, transaksi, atau teman. */
 export function ItemRow(props: ItemRowProps) {
-  const { icon, iconColor = '#1F3C9A', name, detail, amount, isIncome = false, isSelected, onPress, children } = props;
-  const label = [name, detail, amount].filter(Boolean).join(', ');
+  const { icon, iconColor = '#1F3C9A', person = '', name, detail, isUrgent = false } = props;
+  const { amount, amountDetail, isIncome = false, isSelected, onPress, children } = props;
+  const detailLook = isUrgent
+    ? 'font-strong text-danger'
+    : isSelected
+      ? 'font-strong text-link'
+      : 'font-regular text-ink-soft';
+  const label = [name, detail, amount, amountDetail].filter(Boolean).join(', ');
   const content = (
     <>
       <View className="h-11 w-11 items-center justify-center rounded-full bg-white/80">
-        <Icon name={icon} color={iconColor} />
+        {icon ? (
+          <Icon name={icon} color={iconColor} />
+        ) : (
+          <Text maxFontSizeMultiplier={1.2} className="font-strong text-body text-link">
+            {/* Dipecah per huruf utuh, supaya emoji tidak terpotong. */}
+            {[...person][0]?.toUpperCase()}
+          </Text>
+        )}
       </View>
       <View className="flex-1">
         <Text className="font-strong text-body text-ink">{name}</Text>
-        <Text className={`text-note ${isSelected ? 'font-strong text-link' : 'font-regular text-ink-soft'}`}>
-          {detail}
-        </Text>
+        <Text className={`text-note ${detailLook}`}>{detail}</Text>
       </View>
       {amount && (
-        <Text
-          className={`max-w-[60%] text-right font-strong text-body ${isIncome ? 'text-income' : 'text-ink'}`}
-        >
-          {amount}
-        </Text>
+        <View className="max-w-[60%] items-end">
+          <Text className={`text-right font-strong text-body ${isIncome ? 'text-income' : 'text-ink'}`}>{amount}</Text>
+          {amountDetail && <Text className="font-regular text-note text-ink-soft">{amountDetail}</Text>}
+        </View>
       )}
       {children}
     </>

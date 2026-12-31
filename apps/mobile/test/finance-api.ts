@@ -30,6 +30,8 @@ export const transaction = (data: object) => ({
   feeAmount: '0.00',
   note: null,
   txDate: todayDate('Asia/Jakarta'),
+  source: null,
+  contactName: null,
   ...data,
 });
 
@@ -58,6 +60,7 @@ export function financeApi(
   const routes: Routes = {
     'GET /accounts': () => ok([...accounts]),
     'GET /categories': () => ok([...categories]),
+    'GET /contacts': () => ok([]),
     'GET /transactions': () => ok({ items: transactions, nextCursor: null }),
     'GET /transactions/summary': () => ok({ income: '8500000.00', expense: '3275000.00', adjustment: '0.00' }),
     'POST /accounts': (body) => {
