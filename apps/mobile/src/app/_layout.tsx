@@ -9,8 +9,10 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
+import { WakingNotice, WakingScreen } from '@/components/waking-notice';
 import { restoreSession } from '@/lib/auth';
 import { queryClient } from '@/lib/query-client';
+import { useIsWaking } from '@/lib/wake-server';
 import { useSession } from '@/stores/session';
 
 SplashScreen.preventAutoHideAsync();
@@ -23,7 +25,9 @@ export default function RootLayout() {
     PlusJakartaSans_700Bold,
   });
   // Bila font gagal dimuat, aplikasi tetap terbuka dengan font bawaan ponsel.
-  const isReady = status !== 'loading' && (hasFonts || fontError !== null);
+  const canDraw = hasFonts || fontError !== null;
+  const isReady = canDraw && status !== 'loading';
+  const isWaking = useIsWaking() && canDraw && status === 'loading';
 
   useEffect(() => {
     // Bila penyimpanan ponsel gagal dibaca, aplikasi tetap terbuka dengan pilihan coba lagi.
@@ -40,9 +44,10 @@ export default function RootLayout() {
   }, []);
 
   useEffect(() => {
-    if (isReady) SplashScreen.hideAsync();
-  }, [isReady]);
+    if (isReady || isWaking) SplashScreen.hideAsync();
+  }, [isReady, isWaking]);
 
+  if (isWaking) return <WakingScreen />;
   if (!isReady) return null;
 
   const isSignedOut = status === 'signedOut';
@@ -56,6 +61,7 @@ export default function RootLayout() {
           <Stack.Screen name="(auth)" />
         </Stack.Protected>
       </Stack>
+      <WakingNotice />
       <StatusBar style="light" />
     </QueryClientProvider>
   );

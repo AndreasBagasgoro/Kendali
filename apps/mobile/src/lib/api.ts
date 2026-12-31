@@ -1,6 +1,8 @@
 import { secureSession } from './secure-session';
-import { ApiError, networkError } from './api-error';
+import { ApiError, networkError, serverAsleep } from './api-error';
 import { config } from './config';
+import { type Envelope, parseEnvelope } from './envelope';
+import { serverAnswered, serverFailed, wakeServer } from './wake-server';
 import { useSession } from '../stores/session';
 
 export { ApiError } from './api-error';
@@ -13,25 +15,15 @@ interface ApiOptions {
   signal?: AbortSignal;
 }
 
-type Envelope =
-  | { success: true; data: unknown }
-  | { success: false; error: { code: string; message: string } };
-
-function parseEnvelope(text: string): Envelope | null {
-  try {
-    const value = JSON.parse(text);
-    return typeof value?.success === 'boolean' ? value : null;
-  } catch {
-    return null;
-  }
-}
-
 /** Satu permintaan ke API, tanpa memperbarui sesi. */
 export async function send<T>(
   path: string,
   { method = 'GET', body, signal }: ApiOptions = {},
   accessToken: string | null = null,
 ): Promise<T> {
+  const server = await wakeServer();
+  if (server !== 'awake') throw server === 'offline' ? networkError() : serverAsleep();
+
   const controller = new AbortController();
   const abort = () => controller.abort();
   const timer = setTimeout(abort, TIMEOUT_MS);
@@ -54,14 +46,18 @@ export async function send<T>(
     status = response.status;
     envelope = parseEnvelope(await response.text());
   } catch {
+    if (!signal?.aborted) serverFailed();
     throw networkError();
   } finally {
     clearTimeout(timer);
     signal?.removeEventListener('abort', abort);
   }
 
-  // Bukan balasan dari API kita, misalnya halaman error dari server perantara.
-  if (!envelope) throw networkError();
+  if (!envelope) {
+    serverFailed();
+    throw networkError();
+  }
+  serverAnswered();
   if (!envelope.success) throw new ApiError(status, envelope.error.code, envelope.error.message);
   return envelope.data as T;
 }

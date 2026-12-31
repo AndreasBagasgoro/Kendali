@@ -16,3 +16,7 @@ export class ApiError extends Error {
 
 export const networkError = () =>
   new ApiError(0, 'NETWORK_ERROR', 'Tidak bisa terhubung ke server. Periksa koneksi internetmu.');
+
+/** Sudah ditunggu lama, jadi tidak diulang otomatis. */
+export const serverAsleep = () =>
+  new ApiError(0, 'SERVER_ASLEEP', 'Server belum menjawab. Coba lagi sebentar lagi.');

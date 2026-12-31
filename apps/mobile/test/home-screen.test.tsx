@@ -1,9 +1,9 @@
 import { act, userEvent } from '@testing-library/react-native';
-import { screen } from 'expo-router/testing-library';
+import { renderRouter, screen } from 'expo-router/testing-library';
 import { AppState } from 'react-native';
 import { queryClient } from '../src/lib/query-client';
 import { secureSession } from '../src/lib/secure-session';
-import { offline, ok } from './fake-api';
+import { fakeApi, offline, ok } from './fake-api';
 import { bca, financeApi, gopay, transaction } from './finance-api';
 import { habit, habitApi, journal, sport, TODAY, walk } from './habit-api';
 import { openApp, press, profile, resetApp, tokens, type, type Routes } from './open-app';
@@ -197,6 +197,66 @@ describe('Hari berganti', () => {
     expect(screen.getByLabelText('Nominal')).toHaveDisplayValue('Rp5.000');
     // Tanggal yang sudah terisi tidak diganti diam-diam.
     expect(screen.getByRole('button', { name: 'Tanggal, Kemarin' })).toBeOnTheScreen();
+  });
+});
+
+describe('Server sedang bangun', () => {
+  const notice = 'Server sedang bangun. Biasanya kurang dari satu menit.';
+  const pass = (ms: number) => act(() => jest.advanceTimersByTimeAsync(ms));
+  /** Permintaan ditahan sampai `wake` dipanggil. */
+  function sleepingServer() {
+    let wake = () => {};
+    const awake = new Promise<void>((resolve) => (wake = resolve));
+    return { wake: () => act(async () => wake()), 'GET /health': () => awake.then(() => ok({})) };
+  }
+  // Lama sejak jawaban terakhir, supaya server diperiksa lagi.
+  beforeEach(() => jest.useFakeTimers({ now: Date.now() + 60 * 60_000 }));
+
+  test('membuka aplikasi menampilkan keterangan, lalu layar Hari ini', async () => {
+    await secureSession.save('refresh-1');
+    const { wake, ...health } = sleepingServer();
+    const server = fakeApi({
+      'POST /auth/refresh': () => ok(tokens),
+      'GET /users/me': () => ok(profile),
+      ...homeApi([walk]),
+      ...health,
+    });
+    await renderRouter('./src/app');
+    await pass(2_000);
+    expect(screen.queryByText(notice)).toBeNull();
+    await pass(40_000);
+    expect(screen.getByText(notice)).toBeOnTheScreen();
+    expect(server.count('POST /auth/refresh')).toBe(0);
+
+    await wake();
+    expect(await screen.findByRole('header', { name: 'Budi' })).toBeOnTheScreen();
+    expect(screen.queryByText(notice)).toBeNull();
+    expect(server.count('POST /auth/refresh')).toBe(1);
+  });
+
+  test('menyimpan setelah lama diam: isian tetap ada dan tercatat sekali', async () => {
+    const routes = homeApi([walk]);
+    routes['POST /transactions'] = (body) => ok(transaction(body));
+    const { app, server } = await openApp(routes, { session: true, url: '/transaction/new' });
+    await screen.findByLabelText('Nominal');
+    await type('Nominal', '5000');
+    await userEvent.press(await screen.findByRole('radio', { name: 'Makan & minum' }));
+    await setAppState('background');
+    const { wake, ...health } = sleepingServer();
+    server.routes['GET /health'] = health['GET /health'];
+    jest.setSystemTime(Date.now() + 20 * 60_000);
+    await setAppState('active');
+    await press('Simpan');
+    await pass(30_000);
+    expect(screen.getByText(notice)).toBeOnTheScreen();
+    expect(screen.getByLabelText('Nominal')).toHaveDisplayValue('Rp5.000');
+    expect(server.count('POST /transactions')).toBe(0);
+
+    await wake();
+    await pass(1_000);
+    expect(app.getPathname()).toBe('/');
+    expect(server.count('POST /transactions')).toBe(1);
+    expect(screen.queryByText(notice)).toBeNull();
   });
 });
 
