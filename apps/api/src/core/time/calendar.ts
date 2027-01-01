@@ -13,3 +13,18 @@ export const weekdayOf = (date: string): number => utc(date).getUTCDay() || 7;
 
 /** Hari Senin di minggu yang sama. */
 export const mondayOf = (date: string): string => addDays(date, 1 - weekdayOf(date));
+
+// Bulan berbentuk YYYY-MM.
+
+export function addMonths(month: string, count: number): string {
+  const date = utc(`${month}-01`);
+  date.setUTCMonth(date.getUTCMonth() + count);
+  return date.toISOString().slice(0, 7);
+}
+
+/** Tanggal terakhir di sebuah bulan. */
+export function lastDayOf(month: string): string {
+  const date = utc(`${month}-01`);
+  date.setUTCMonth(date.getUTCMonth() + 1, 0);
+  return date.toISOString().slice(0, 10);
+}

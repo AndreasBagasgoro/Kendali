@@ -6,6 +6,7 @@ import authRoutes from './modules/auth/routes/auth.routes';
 import contactRoutes from './modules/debt/routes/contact.routes';
 import debtRoutes from './modules/debt/routes/debt.routes';
 import splitRoutes from './modules/debt/routes/split.routes';
+import reportRoutes from './modules/dashboard/routes/analytics.routes';
 import accountRoutes from './modules/finance/routes/account.routes';
 import categoryRoutes from './modules/finance/routes/category.routes';
 import transactionRoutes from './modules/finance/routes/transaction.routes';
@@ -54,6 +55,7 @@ export async function buildApp(config: AppConfig): Promise<FastifyInstance> {
   await app.register(accountRoutes, { prefix: `${API_PREFIX}/accounts` });
   await app.register(categoryRoutes, { prefix: `${API_PREFIX}/categories` });
   await app.register(transactionRoutes, { prefix: `${API_PREFIX}/transactions` });
+  await app.register(reportRoutes, { prefix: `${API_PREFIX}/reports` });
   await app.register(contactRoutes, { prefix: `${API_PREFIX}/contacts` });
   await app.register(debtRoutes, { prefix: `${API_PREFIX}/debts` });
   await app.register(splitRoutes, { prefix: `${API_PREFIX}/splits` });

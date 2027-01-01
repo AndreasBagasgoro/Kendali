@@ -1,4 +1,4 @@
-import type { FastifyPluginAsync } from 'fastify';
+import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
 import {
   googleTokenSchema,
   loginSchema,
@@ -9,9 +9,36 @@ import { AppError } from '../../../core/errors/app-error';
 import { createLoginLimiter } from '../../../core/middleware/rate-limit';
 import { parseBody } from '../../../core/validation/parse-body';
 import * as authService from '../service/auth.service';
+import webAuthRoutes from './web-auth.routes';
 
 const authRoutes: FastifyPluginAsync = async (fastify): Promise<void> => {
   const loginLimiter = createLoginLimiter({ max: 5, windowMs: 15 * 60 * 1000 });
+
+  async function login(request: FastifyRequest) {
+    const input = parseBody(loginSchema, request.body);
+
+    const attemptKey = `${input.email}|${request.ip}`;
+    if (!loginLimiter.check(attemptKey)) {
+      throw new AppError(
+        429,
+        'TOO_MANY_ATTEMPTS',
+        'Terlalu banyak percobaan login. Coba lagi dalam 15 menit.',
+      );
+    }
+    // Dihitung sebelum password diperiksa, supaya percobaan yang dikirim
+    // bersamaan tidak bisa melewati batas. Login berhasil menghapus hitungan.
+    loginLimiter.fail(attemptKey);
+
+    const session = await authService.login({
+      ...input,
+      userAgent: request.headers['user-agent'],
+      ipAddress: request.ip,
+    });
+    loginLimiter.reset(attemptKey);
+    return session;
+  }
+
+  await fastify.register(webAuthRoutes, { prefix: '/web', login });
 
   fastify.post('/register', async (request, reply) => {
     const input = parseBody(registerSchema, request.body);
@@ -28,26 +55,7 @@ const authRoutes: FastifyPluginAsync = async (fastify): Promise<void> => {
   });
 
   fastify.post('/login', async (request) => {
-    const input = parseBody(loginSchema, request.body);
-
-    const attemptKey = `${input.email}|${request.ip}`;
-    if (!loginLimiter.check(attemptKey)) {
-      throw new AppError(
-        429,
-        'TOO_MANY_ATTEMPTS',
-        'Terlalu banyak percobaan login. Coba lagi dalam 15 menit.',
-      );
-    }
-    // Dihitung sebelum password diperiksa, supaya percobaan yang dikirim
-    // bersamaan tidak bisa melewati batas. Login berhasil menghapus hitungan.
-    loginLimiter.fail(attemptKey);
-
-    const { user, accessToken, refreshToken } = await authService.login({
-      ...input,
-      userAgent: request.headers['user-agent'],
-      ipAddress: request.ip,
-    });
-    loginLimiter.reset(attemptKey);
+    const { user, accessToken, refreshToken } = await login(request);
 
     return {
       success: true,

@@ -137,9 +137,9 @@ export async function findTransactions(
 }
 
 /** Transfer tidak dihitung, kecuali biaya adminnya. */
-export async function summarize(userId: string, period: SummaryInput) {
+export async function summarize(userId: string, period: SummaryInput, executor: DbExecutor = db) {
   const { type, amount, feeAmount } = transactionsTable;
-  const [row] = await db
+  const [row] = await executor
     .select({
       income: sql<string>`coalesce(sum(${amount}) filter (where ${type} = 'income'), 0.00)`,
       expense: sql<string>`coalesce(sum(${amount}) filter (where ${type} = 'expense'), 0.00) + coalesce(sum(${feeAmount}), 0.00)`,
@@ -154,18 +154,22 @@ export async function summarize(userId: string, period: SummaryInput) {
  * Mengunci transaksi supaya tidak diubah atau dihapus permintaan lain.
  * Untuk transfer, kedua barisnya dikunci berurutan menurut ID.
  */
-export async function lockTransaction(userId: string, transactionId: string, tx: DbExecutor): Promise<Transaction[]> {
+export const lockTransaction = (userId: string, transactionId: string, tx: DbExecutor) =>
+  lockTransactions(userId, [transactionId], tx);
+
+/** Seperti `lockTransaction`, untuk beberapa transaksi sekaligus. */
+export async function lockTransactions(userId: string, ids: string[], tx: DbExecutor): Promise<Transaction[]> {
   const pairId = tx
     .select({ id: transactionsTable.transferPairId })
     .from(transactionsTable)
-    .where(ownedBy(userId, transactionId));
+    .where(and(eq(transactionsTable.userId, userId), inArray(transactionsTable.transactionId, ids)));
   return tx
     .select()
     .from(transactionsTable)
     .where(
       and(
         eq(transactionsTable.userId, userId),
-        or(eq(transactionsTable.transactionId, transactionId), inArray(transactionsTable.transferPairId, pairId)),
+        or(inArray(transactionsTable.transactionId, ids), inArray(transactionsTable.transferPairId, pairId)),
       ),
     )
     .orderBy(asc(transactionsTable.transactionId))
@@ -183,6 +187,11 @@ export async function updateTransaction(
     .where(eq(transactionsTable.transactionId, transactionId))
     .returning();
   return row;
+}
+
+/** Transaksinya harus sudah dikunci oleh pemanggil. */
+export async function setCategory(transactionIds: string[], categoryId: string, tx: DbExecutor): Promise<void> {
+  await tx.update(transactionsTable).set({ categoryId }).where(inArray(transactionsTable.transactionId, transactionIds));
 }
 
 export async function deleteTransactions(transactionIds: string[], tx: DbExecutor): Promise<void> {

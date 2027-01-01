@@ -18,7 +18,7 @@ import { decodeCursor, encodeCursor } from './cursor';
 type MoneyRow = Pick<repo.Transaction, 'accountId' | 'type' | 'amount' | 'feeAmount'>;
 
 const notFound = () => new AppError(404, 'TRANSACTION_NOT_FOUND', 'Transaksi tidak ditemukan');
-const linked = () =>
+export const linked = () =>
   new AppError(409, 'TRANSACTION_LINKED', 'Transaksi ini berasal dari utang-piutang atau split bill. Ubah dari sana');
 
 const isIncoming = (type: repo.Transaction['type']) =>
@@ -31,7 +31,7 @@ const effectOf = (row: MoneyRow): string[] =>
   isIncoming(row.type) ? [row.amount] : [negate(row.amount), negate(row.feeAmount)];
 
 /** Membatalkan dampak baris `before`, lalu menerapkan dampak baris `after`. Baris tanpa akun tidak berdampak. */
-async function changeBalances(before: MoneyRow[], after: MoneyRow[], tx: DbExecutor): Promise<void> {
+export async function changeBalances(before: MoneyRow[], after: MoneyRow[], tx: DbExecutor): Promise<void> {
   const deltas = new Map<string, string[]>();
   const add = (accountId: string | null, values: string[]) => {
     if (accountId) deltas.set(accountId, [...(deltas.get(accountId) ?? []), ...values]);
@@ -62,7 +62,7 @@ function rowsOf(userId: string, input: TransactionInput) {
   ];
 }
 
-const accountIdsOf = (rows: { accountId: string | null }[]) => rows.flatMap((row) => row.accountId ?? []);
+export const accountIdsOf = (rows: { accountId: string | null }[]) => rows.flatMap((row) => row.accountId ?? []);
 
 async function lockCategoryOf(userId: string, input: TransactionInput, tx: DbExecutor): Promise<void> {
   if (input.type !== 'transfer') await lockCategoryForUse(userId, input.categoryId, input.type, tx);

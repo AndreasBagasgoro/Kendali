@@ -104,16 +104,36 @@ export const createTransactionSchema = transactionInputSchema.and(
   z.object({ clientRequestId: id('Kode permintaan') }),
 );
 
+const transactionIds = z
+  .array(id('Transaksi'), { required_error: 'Pilih minimal satu transaksi', invalid_type_error: 'Transaksi tidak valid' })
+  .min(1, 'Pilih minimal satu transaksi')
+  .max(100, 'Maksimal 100 transaksi sekali ubah');
+
+export const bulkTransactionSchema = z.discriminatedUnion(
+  'action',
+  [
+    z.object({ action: z.literal('category'), transactionIds, categoryId: id('Kategori') }),
+    z.object({ action: z.literal('delete'), transactionIds }),
+  ],
+  { errorMap: unionError('Tindakan tidak dikenal') },
+);
+
 const period = { from: dateSchema.optional(), to: dateSchema.optional() };
 const isOrdered = ({ from, to }: { from?: string; to?: string }) => !from || !to || from <= to;
 const wrongOrder = { message: 'Tanggal awal harus sebelum tanggal akhir', path: ['from'] };
 
+const transactionFilter = {
+  ...period,
+  accountId: id('Akun').optional(),
+  categoryId: id('Kategori').optional(),
+  type: choice('Jenis transaksi', ['income', 'expense', 'transfer', 'adjustment', 'debt']).optional(),
+};
+
+export const exportTransactionsSchema = z.object(transactionFilter).refine(isOrdered, wrongOrder);
+
 export const listTransactionsSchema = z
   .object({
-    ...period,
-    accountId: id('Akun').optional(),
-    categoryId: id('Kategori').optional(),
-    type: choice('Jenis transaksi', ['income', 'expense', 'transfer', 'adjustment', 'debt']).optional(),
+    ...transactionFilter,
     cursor: z.string().max(200, 'Penanda halaman tidak valid').optional(),
     limit: z.coerce
       .number({ invalid_type_error: 'Limit harus berupa angka' })
@@ -134,6 +154,8 @@ export type UpdateCategoryInput = z.infer<typeof updateCategorySchema>;
 export type TransactionInput = z.infer<typeof transactionInputSchema>;
 export type CreateTransactionInput = z.infer<typeof createTransactionSchema>;
 export type ListTransactionsInput = z.infer<typeof listTransactionsSchema>;
+export type BulkTransactionInput = z.infer<typeof bulkTransactionSchema>;
+export type ExportTransactionsInput = z.infer<typeof exportTransactionsSchema>;
 export type SummaryInput = z.infer<typeof summarySchema>;
 export type AccountType = (typeof accountTypes)[number];
 export type CategoryIcon = (typeof categoryIcons)[number];

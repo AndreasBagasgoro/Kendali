@@ -12,7 +12,7 @@ import { AppError } from '../../../core/errors/app-error';
 
 const JWT_SECRET = getConfig().jwtSecret;
 const ACCESS_TOKEN_EXPIRY = '15m';
-const REFRESH_TOKEN_EXPIRY_DAYS = 7;
+export const REFRESH_TOKEN_EXPIRY_DAYS = 7;
 /** Token yang baru diganti masih boleh dicoba lagi, karena responsnya bisa hilang di jaringan. */
 const ROTATION_RETRY_MS = 60_000;
 
