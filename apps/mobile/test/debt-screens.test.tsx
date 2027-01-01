@@ -253,7 +253,7 @@ describe('Transaksi dari utang dan split bill', () => {
     await open({ ...debtApi(data), 'GET /habits': () => ({ body: { success: true, data: [] } }) }, url);
     expect(await button('Bensin, Ke Sari, BCA, −Rp27.000')).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Utang-piutang, Dari Sari, GoPay, +Rp27.000' })).toBeOnTheScreen();
-    expect(screen.getByRole('button', { name: 'Bensin, Diikhlaskan, −Rp27.000' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Bensin, Diikhlaskan untuk Sari, −Rp27.000' })).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Makan malam, Dibayar Sari, −Rp27.000' })).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Nonton, Talangan split bill, BCA, −Rp27.000' })).toBeOnTheScreen();
   });

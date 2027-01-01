@@ -36,9 +36,14 @@ export function useForm<S extends z.ZodTypeAny, V extends Record<string, unknown
   const [values, setValues] = useState(initial);
   const { errors, setErrors, isBusy, run } = useAction();
 
-  /** Mengubah beberapa isian sekaligus; pesan kesalahannya ikut hilang. */
-  function change(changes: Partial<V>) {
-    setValues((current) => ({ ...current, ...changes }));
+  /**
+   * Mengubah beberapa isian sekaligus; pesan kesalahannya ikut hilang. Pakai fungsi bila isian barunya
+   * bergantung pada yang lama dan bisa dipanggil setelah menunggu server.
+   */
+  function change(update: Partial<V> | ((current: V) => Partial<V>)) {
+    const apply = typeof update === 'function' ? update : () => update;
+    setValues((current) => ({ ...current, ...apply(current) }));
+    const changes = apply(values);
     // Kesalahan di dalam sebuah isian bernama misalnya "schedule.days".
     setErrors((current) =>
       Object.fromEntries(Object.entries(current).filter(([name]) => !(name.split('.')[0] in changes))),

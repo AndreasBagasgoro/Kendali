@@ -1,4 +1,4 @@
-import { fireEvent, userEvent, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, userEvent, waitFor } from '@testing-library/react-native';
 import { screen } from 'expo-router/testing-library';
 import type { Split } from '../src/lib/debts';
 import { queryClient } from '../src/lib/query-client';
@@ -219,6 +219,30 @@ describe('Buat split bill', () => {
     await press('Simpan split bill');
     await waitFor(() => expect(sent).toHaveLength(2));
     expect(sent[1].body.shares[1].contactId).toBe(NEW_FRIEND);
+  });
+
+  test('memilih teman lain selagi teman baru disimpan: keduanya ikut', async () => {
+    const { routes } = await openNew();
+    const save = routes['POST /contacts'];
+    let finish = () => {};
+    const isSaved = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    routes['POST /contacts'] = async (...request) => {
+      await isSaved;
+      return save(...request);
+    };
+    await fill('Total tagihan', '90000');
+    await press('Pilih teman');
+    await type('Cari atau tulis nama baru', 'Di');
+    await press('Tambah Di, Teman baru');
+    await press(/^Andi, /);
+    await act(async () => finish());
+    expect(await button('Di, Dipilih')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Andi, Dipilih' })).toBeOnTheScreen();
+    await press('Selesai');
+    expect(screen.getByLabelText('Andi, Berutang padamu, Rp30.000')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Di, Berutang padamu, Rp30.000')).toBeOnTheScreen();
   });
 
   test('belum punya akun: tetap bisa mencatat yang dibayar teman', async () => {

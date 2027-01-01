@@ -66,7 +66,8 @@ export function SplitForm(props: SplitFormProps) {
   const isUneven = hasFriends && hasTotal && !people.isEven && !isZero(difference);
   const rowErrors = [errors.title, errors.accountId, errors.categoryId, errors.txDate];
 
-  const changePeople = (changes: Partial<SplitValues['people']>) => change({ people: { ...people, ...changes } });
+  const changePeople = (changes: Partial<SplitValues['people']>) =>
+    change((current) => ({ people: { ...current.people, ...changes } }));
 
   function setEven(isEven: boolean) {
     if (isEven === people.isEven) return;
@@ -76,17 +77,14 @@ export function SplitForm(props: SplitFormProps) {
   }
 
   function toggleFriend(contactId: string) {
-    const isIncluded = people.friendIds.includes(contactId);
-    const { [contactId]: _removed, ...amounts } = people.amounts;
-    change({
-      payerId: contactId === payerId ? '' : payerId,
-      people: {
-        ...people,
-        amounts,
-        friendIds: isIncluded
-          ? people.friendIds.filter((id) => id !== contactId)
-          : [...people.friendIds, contactId],
-      },
+    // Teman baru ditambahkan setelah server menjawab; isian lain bisa sudah berubah sejak itu.
+    change(({ payerId: currentPayer, people: current }) => {
+      const { [contactId]: _removed, ...amounts } = current.amounts;
+      const isIncluded = current.friendIds.includes(contactId);
+      const friendIds = isIncluded
+        ? current.friendIds.filter((id) => id !== contactId)
+        : [...current.friendIds, contactId];
+      return { payerId: contactId === currentPayer ? '' : currentPayer, people: { ...current, amounts, friendIds } };
     });
   }
 

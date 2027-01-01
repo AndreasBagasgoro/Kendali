@@ -53,7 +53,8 @@ function lookOf(
 /** Asal uangnya: nama akun, atau penjelasan bila tidak lewat akun mana pun. */
 function placeOf(item: Transaction, accountName: (id: string | null) => string): string {
   if (item.accountId) return accountName(item.accountId);
-  return item.source?.type === 'split' ? `Dibayar ${item.contactName}` : 'Diikhlaskan';
+  if (item.source?.type === 'split') return `Dibayar ${item.contactName}`;
+  return item.type === 'expense' ? `Diikhlaskan untuk ${item.contactName}` : `Diikhlaskan ${item.contactName}`;
 }
 
 /** Membuka transaksinya, atau utang dan split bill yang menghasilkannya. */
