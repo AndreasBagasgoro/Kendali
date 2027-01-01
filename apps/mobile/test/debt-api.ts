@@ -1,7 +1,7 @@
 import type { Debt, Payment, Split } from '../src/lib/debts';
 import { addMoney, subtractMoney } from '../src/lib/money';
 import { BCA, bca, financeApi, FOOD, gopay } from './finance-api';
-import { fail, ok } from './fake-api';
+import { fail, offline, ok } from './fake-api';
 import type { Routes } from './open-app';
 
 const id = (kind: string, n: number) => `${kind.repeat(8)}-0000-4000-8000-00000000000${n}`;
@@ -134,6 +134,49 @@ function changes(routes: Routes, debts: Debt[], payments: Record<string, Payment
   return sent;
 }
 
+/** Menyimpan split bill seperti server: kiriman ulang mengembalikan yang pertama. */
+function serveSplits(routes: Routes, splits: Split[], sent: { route: string; body: any }[]) {
+  const saved = new Map<string, string>();
+  const from = (splitBillId: string, { clientRequestId: _code, ...input }: any): Split => ({
+    ...input,
+    splitBillId,
+    hasPayments: false,
+    shares: input.shares.map((share: Split['shares'][number]) => ({
+      ...share,
+      name: share.contactId && names[share.contactId],
+      debtId: null,
+      remaining: null,
+    })),
+  });
+  const find = (splitBillId: string) => splits.findIndex((item) => item.splitBillId === splitBillId);
+  const serve = (splitBillId: string) => {
+    const path = `/splits/${splitBillId}`;
+    routes[`GET ${path}`] = () =>
+      find(splitBillId) < 0 ? fail(404, 'SPLIT_NOT_FOUND', 'Split bill tidak ditemukan') : ok(splits[find(splitBillId)]);
+    routes[`PUT ${path}`] = (body) => {
+      sent.push({ route: `PUT ${path}`, body });
+      splits[find(splitBillId)] = from(splitBillId, body);
+      return ok(splits[find(splitBillId)]);
+    };
+    routes[`DELETE ${path}`] = (body) => {
+      sent.push({ route: `DELETE ${path}`, body });
+      splits.splice(find(splitBillId), 1);
+      return ok({});
+    };
+  };
+  splits.forEach(({ splitBillId }) => serve(splitBillId));
+  routes['POST /splits'] = (body) => {
+    sent.push({ route: 'POST /splits', body });
+    const splitBillId = saved.get(body.clientRequestId) ?? `split-${splits.length + 1}`;
+    if (!saved.has(body.clientRequestId)) {
+      splits.push(from(splitBillId, body));
+      saved.set(body.clientRequestId, splitBillId);
+      serve(splitBillId);
+    }
+    return ok(splits[find(splitBillId)]);
+  };
+}
+
 /** Server palsu dengan teman dan utangnya; jumlah per teman dihitung dari utangnya. */
 export const debtApi = (data: DebtData) => debtServer(data).routes;
 
@@ -179,9 +222,21 @@ export function debtServer({ debts = [], payments = {}, splits = [], transaction
     serve(NEW_FRIEND);
     return ok(contact(NEW_FRIEND));
   };
-  for (const item of splits) routes[`GET /splits/${item.splitBillId}`] = () => ok(item);
+  serveSplits(routes, splits, sent);
   routes['GET /debts/hilang'] = () => fail(404, 'DEBT_NOT_FOUND', 'Utang tidak ditemukan');
   return { routes, sent };
+}
+
+/** Server menyimpan, tetapi balasan pertamanya hilang. */
+export function loseFirstReply(routes: Routes, route: string) {
+  const save = routes[route];
+  let isLost = false;
+  routes[route] = async (...request) => {
+    const reply = await save(...request);
+    if (isLost) return reply;
+    isLost = true;
+    return offline();
+  };
 }
 
 /** Utang yang sudah dibayar sebagian. */

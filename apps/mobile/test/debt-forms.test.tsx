@@ -2,7 +2,7 @@ import { userEvent, waitFor } from '@testing-library/react-native';
 import { screen } from 'expo-router/testing-library';
 import { queryClient } from '../src/lib/query-client';
 import {
-  ANDI, BENSIN, debt, debtServer, MAKAN, NEW_FRIEND, PARKIR, partlyPaid, payment, resetNames, SARI, SPLIT,
+  ANDI, BENSIN, debt, debtServer, loseFirstReply, MAKAN, NEW_FRIEND, PARKIR, partlyPaid, payment, resetNames, SARI, SPLIT,
 } from './debt-api';
 import { fail, offline, ok } from './fake-api';
 import { account, BCA, category, FOOD, food, GOPAY, salary } from './finance-api';
@@ -26,17 +26,6 @@ const withOther = (routes: Routes) => {
   routes['GET /categories'] = () =>
     ok([salary, food, category(OTHER, 'Lainnya', 'expense', 'other'), category(GIFT, 'Lainnya', 'income', 'other')]);
 };
-/** Server menyimpan, tetapi balasan pertamanya hilang. */
-function loseFirstReply(routes: Routes, route: string) {
-  const save = routes[route];
-  let isLost = false;
-  routes[route] = async (...request) => {
-    const reply = await save(...request);
-    if (isLost) return reply;
-    isLost = true;
-    return offline();
-  };
-}
 const bodies = (sent: { route: string; body: any }[], route: string) =>
   sent.filter((item) => item.route === route).map((item) => item.body);
 

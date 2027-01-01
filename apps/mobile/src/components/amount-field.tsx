@@ -10,6 +10,7 @@ function amountSize(length: number): number {
 }
 
 interface AmountFieldProps {
+  label?: string;
   value: string;
   onChangeText: (value: string) => void;
   error?: string;
@@ -17,13 +18,13 @@ interface AmountFieldProps {
 }
 
 /** Nominal besar di atas latar biru. */
-export function AmountField({ value, onChangeText, error, autoFocus }: AmountFieldProps) {
+export function AmountField({ label = 'Nominal', value, onChangeText, error, autoFocus }: AmountFieldProps) {
   const input = useMoneyInput(value, onChangeText);
   return (
     <View>
-      <Text className="font-strong text-note text-on-blue">Nominal</Text>
+      <Text className="font-strong text-note text-on-blue">{label}</Text>
       <TextInput
-        accessibilityLabel="Nominal"
+        accessibilityLabel={label}
         accessibilityHint={error}
         autoFocus={autoFocus}
         keyboardType="number-pad"

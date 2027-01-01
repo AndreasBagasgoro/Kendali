@@ -1,4 +1,4 @@
-import type { CreateDebtInput, PaymentInput, SplitPayer, UpdateDebtInput } from '@kendali/shared-schema';
+import type { CreateDebtInput, CreateSplitInput, PaymentInput, SplitPayer, UpdateDebtInput } from '@kendali/shared-schema';
 import { api, ApiError } from './api';
 import { addDays, longDate, shortDate } from './date';
 import { FINANCE, rememberAccount } from './finance';
@@ -187,6 +187,49 @@ async function erasePayment(debtId: string, paymentId: string): Promise<DebtDeta
 }
 
 export const deletePayment = (debtId: string, paymentId: string) => saveDebt(debtId, erasePayment(debtId, paymentId));
+
+const payerOf = (payer: SplitPayer) => ('accountId' in payer ? payer.accountId : payer.contactId);
+
+function isSavedSplit(saved: Split, input: CreateSplitInput): boolean {
+  const amountOf = (contactId: string | null) => saved.shares.find((share) => share.contactId === contactId)?.amount;
+  return (
+    saved.title === input.title &&
+    saved.txDate === input.txDate &&
+    saved.categoryId === input.categoryId &&
+    payerOf(saved.payer) === payerOf(input.payer) &&
+    isSameMoney(saved.total, input.total) &&
+    saved.shares.length === input.shares.length &&
+    input.shares.every(({ contactId, amount }) => {
+      const old = amountOf(contactId);
+      return old !== undefined && isSameMoney(old, amount);
+    })
+  );
+}
+
+const replaceSplit = (splitBillId: string, { clientRequestId: _code, ...body }: CreateSplitInput) =>
+  api<Split>(`/splits/${splitBillId}`, { method: 'PUT', body });
+
+async function recordSplit(input: CreateSplitInput): Promise<void> {
+  const saved = await api<Split>('/splits', { method: 'POST', body: input });
+  // Kiriman sebelumnya ternyata tersimpan, tetapi isiannya sudah diubah sejak itu.
+  if (!isSavedSplit(saved, input)) await replaceSplit(saved.splitBillId, input);
+  if ('accountId' in input.payer) await rememberAccount(input.payer.accountId);
+}
+
+/** Aman diulang dengan `clientRequestId` yang sama: split bill-nya tetap satu. */
+export const createSplit = (input: CreateSplitInput) => thenRefresh(FINANCE, recordSplit(input));
+
+export const updateSplit = (splitBillId: string, input: CreateSplitInput) =>
+  thenRefresh(
+    FINANCE,
+    replaceSplit(splitBillId, input).then((saved) => {
+      queryClient.setQueryData([FINANCE, 'split', splitBillId], saved);
+    }),
+  );
+
+/** Hanya untuk split bill yang belum dibayar siapa pun. */
+export const deleteSplit = (splitBillId: string) =>
+  thenRefresh(FINANCE, remove(`/splits/${splitBillId}`, 'SPLIT_NOT_FOUND'));
 
 export const isSettled = (debt: Debt) => isZero(debt.remaining);
 export const directionNames = { receivable: 'Piutang', payable: 'Utang' };

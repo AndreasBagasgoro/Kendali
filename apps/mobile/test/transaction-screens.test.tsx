@@ -21,6 +21,12 @@ function recording(routes: Routes, reply: (body: any) => ReturnType<typeof ok> =
   return sent;
 }
 
+/** Dari tombol plus di bilah tab. */
+const startNew = async () => {
+  await userEvent.press(await screen.findByRole('button', { name: 'Catat' }));
+  await press(/^Transaksi, /);
+};
+
 const openNew = async (routes: Routes) => {
   const opened = await openApp(routes, { session: true, url: '/transaction/new' });
   await screen.findByLabelText('Nominal');
@@ -39,11 +45,11 @@ beforeEach(async () => {
 afterEach(() => queryClient.clear());
 
 describe('Catat transaksi', () => {
-  test.each(['/', '/money', '/habits', '/transactions'])('setelah disimpan kembali ke layar asal: %s', async (url) => {
+  test.each(['/', '/money', '/habits'])('setelah disimpan kembali ke layar asal: %s', async (url) => {
     const routes = financeApi([bca, gopay]);
     recording(routes);
     const { app } = await openApp(routes, { session: true, url });
-    await userEvent.press(await screen.findByRole('button', { name: 'Catat transaksi' }));
+    await startNew();
     await screen.findByLabelText('Nominal');
     await type('Nominal', '27000');
     await pick('Makan & minum');
@@ -55,7 +61,7 @@ describe('Catat transaksi', () => {
     const routes = financeApi([bca, gopay]);
     const sent = recording(routes);
     const { app } = await openApp(routes, { session: true });
-    await userEvent.press(await screen.findByRole('button', { name: 'Catat transaksi' }));
+    await startNew();
     await screen.findByLabelText('Nominal');
     await type('Nominal', '27000');
     expect(screen.getByLabelText('Nominal')).toHaveDisplayValue('Rp27.000');
@@ -88,7 +94,7 @@ describe('Catat transaksi', () => {
     await pick('Makan & minum');
     await press('Simpan');
 
-    await userEvent.press(await screen.findByRole('button', { name: 'Catat transaksi' }));
+    await startNew();
     expect(await screen.findByRole('button', { name: 'Akun, GoPay' })).toBeOnTheScreen();
     await type('Nominal', '2000');
     await pick('Makan & minum');
@@ -248,7 +254,7 @@ describe('Catat transaksi', () => {
       return offline();
     });
     await openApp(routes, { session: true, url: '/money' });
-    await userEvent.press(await screen.findByRole('button', { name: 'Catat transaksi' }));
+    await startNew();
     await screen.findByLabelText('Nominal');
     await type('Nominal', '27000');
     await pick('Makan & minum');

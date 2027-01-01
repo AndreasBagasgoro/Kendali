@@ -17,18 +17,20 @@ interface ButtonProps {
   variant?: keyof typeof variants;
   /** Menunggu server: tombol tidak bisa ditekan lagi. */
   busy?: boolean;
+  /** Belum bisa ditekan; alasannya harus tampil di dekat tombol. */
+  isDisabled?: boolean;
 }
 
-export function Button({ title, onPress, variant = 'primary', busy = false }: ButtonProps) {
+export function Button({ title, onPress, variant = 'primary', busy = false, isDisabled = false }: ButtonProps) {
   const { box, text, spinner } = variants[variant];
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={title}
-      accessibilityState={{ busy, disabled: busy }}
-      disabled={busy}
+      accessibilityState={{ busy, disabled: busy || isDisabled }}
+      disabled={busy || isDisabled}
       onPress={onPress}
-      className={`min-h-[54px] flex-row items-center justify-center gap-2 rounded-full px-6 py-3 active:opacity-80 ${box}`}
+      className={`min-h-[54px] flex-row items-center justify-center gap-2 rounded-full px-6 py-3 active:opacity-80 ${isDisabled ? 'opacity-50' : ''} ${box}`}
       style={variant === 'primary' && { boxShadow: '0 8px 20px -4px rgba(11,42,85,0.22)' }}
     >
       {variant === 'primary' && <Gradient name="action" radius={999} />}

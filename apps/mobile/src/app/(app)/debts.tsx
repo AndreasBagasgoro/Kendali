@@ -52,6 +52,7 @@ export default function Debts() {
           Uang yang kamu pinjamkan atau pinjam, juga bagian temanmu dari split bill, akan muncul di sini.
         </Text>
         <Button title="Catat utang-piutang" onPress={() => router.push('/debt/new')} />
+        <Button variant="secondary" title="Buat split bill" onPress={() => router.push('/split/new')} />
       </Screen>
     );
   }

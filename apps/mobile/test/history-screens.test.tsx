@@ -212,6 +212,9 @@ describe('Riwayat', () => {
     expect(screen.queryByRole('button', { name: 'Filter' })).toBeNull();
     await press('Catat transaksi');
     expect(app.getPathname()).toBe('/transaction/new');
+    await screen.findByLabelText('Nominal');
+    await press('Kembali');
+    expect(app.getPathname()).toBe('/transactions');
   });
 
   test('dari detail akun, riwayat langsung tersaring untuk akun itu', async () => {

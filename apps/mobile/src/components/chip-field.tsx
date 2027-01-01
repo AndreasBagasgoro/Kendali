@@ -3,16 +3,18 @@ import { Icon, type IconName } from './icons';
 
 interface ChipFieldProps<T extends string> {
   label: string;
+  /** Labelnya hanya dibacakan pembaca layar. */
+  isLabelHidden?: boolean;
   options: { value: T; label: string; icon?: IconName }[];
   value: string;
   onChange: (value: T) => void;
 }
 
 /** Satu pilihan dari beberapa label pendek. */
-export function ChipField<T extends string>({ label, options, value, onChange }: ChipFieldProps<T>) {
+export function ChipField<T extends string>({ label, isLabelHidden = false, options, value, onChange }: ChipFieldProps<T>) {
   return (
     <View className="gap-2">
-      <Text className="font-strong text-note text-ink">{label}</Text>
+      {!isLabelHidden && <Text className="font-strong text-note text-ink">{label}</Text>}
       <View accessibilityRole="radiogroup" accessibilityLabel={label} className="flex-row flex-wrap gap-2">
         {options.map((option) => {
           const isSelected = option.value === value;

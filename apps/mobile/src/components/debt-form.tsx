@@ -1,5 +1,4 @@
 import { type CreateDebtInput, createDebtSchema } from '@kendali/shared-schema';
-import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 import { addDays, longDate, monthRange } from '@/lib/date';
@@ -7,13 +6,13 @@ import { type Contact, directionNames } from '@/lib/debts';
 import type { Account } from '@/lib/finance';
 import { formatMoney } from '@/lib/money';
 import { useForm } from '@/lib/use-form';
+import { AccountSheet } from './account-sheet';
 import { AmountField } from './amount-field';
 import { Button } from './button';
 import { Calendar } from './calendar';
 import { ContactSheet } from './contact-sheet';
 import { ErrorMessage } from './error-message';
 import { Group, Row, SwitchRow } from './list';
-import { accountOptions, OptionList } from './option-list';
 import { BackHeader, Screen } from './screen';
 import { SegmentField } from './segment-field';
 import { Sheet } from './sheet';
@@ -59,7 +58,6 @@ type OpenSheet = 'contactId' | 'accountId' | 'txDate' | 'dueDate' | 'note';
 
 export function DebtForm(props: DebtFormProps) {
   const { title, initial, contacts, accounts, today, isNew = false, lock, onSave } = props;
-  const router = useRouter();
   const form = useForm(createDebtSchema, { ...initial }, onSave);
   const [sheet, setSheet] = useState<OpenSheet>();
   // Akun yang kembali terpilih bila "Catatan lama" dimatikan lagi.
@@ -157,30 +155,20 @@ export function DebtForm(props: DebtFormProps) {
       <ContactSheet
         isOpen={sheet === 'contactId'}
         contacts={contacts}
-        value={contactId}
+        values={[contactId]}
         onSelect={(id) => {
           change({ contactId: id });
           close();
         }}
         onClose={close}
       />
-      <Sheet isOpen={sheet === 'accountId'} title="Pilih akun" onClose={close}>
-        {accounts.length > 0 ? (
-          <OptionList options={accountOptions(accounts)} value={accountId ?? ''} onSelect={selectAccount} />
-        ) : (
-          <>
-            <Text className="font-regular text-body text-ink-soft">Belum ada akun aktif.</Text>
-            <Button
-              title="Tambah akun"
-              onPress={() => {
-                close();
-                router.push('/account/new');
-              }}
-            />
-          </>
-        )}
-        <Button variant="secondary" title="Batal" onPress={close} />
-      </Sheet>
+      <AccountSheet
+        isOpen={sheet === 'accountId'}
+        accounts={accounts}
+        value={accountId ?? ''}
+        onSelect={selectAccount}
+        onClose={close}
+      />
       <Sheet isOpen={sheet === 'txDate'} onClose={close}>
         <Calendar
           value={txDate}

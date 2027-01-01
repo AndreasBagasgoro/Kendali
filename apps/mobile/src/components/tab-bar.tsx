@@ -1,9 +1,13 @@
 import { useRouter } from 'expo-router';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
+import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Button } from './button';
 import { Gradient } from './gradients';
 import { Icon, type IconName } from './icons';
+import { ItemRow } from './list';
+import { Sheet } from './sheet';
 
 const tabs: Record<string, { label: string; icon: IconName }> = {
   index: { label: 'Hari ini', icon: 'home' },
@@ -12,10 +16,19 @@ const tabs: Record<string, { label: string; icon: IconName }> = {
   settings: { label: 'Pengaturan', icon: 'settings' },
 };
 
+/** Yang paling sering dipakai lebih dulu. */
+const records = [
+  { path: '/transaction/new', icon: 'transfer', name: 'Transaksi', detail: 'Keluar, masuk, atau transfer' },
+  { path: '/split/new', icon: 'split', name: 'Split bill', detail: 'Bagi tagihan dengan teman' },
+  { path: '/debt/new', icon: 'debt', name: 'Utang-piutang', detail: 'Pinjam atau meminjamkan' },
+] as const;
+
 /** Bilah melayang berbentuk pil, dengan tombol catat di kanannya. */
 export function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const [isOpen, setOpen] = useState(false);
+  const close = () => setOpen(false);
   return (
     <View
       pointerEvents="box-none"
@@ -62,14 +75,31 @@ export function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
       </View>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Catat transaksi"
-        onPress={() => router.push('/transaction/new')}
+        accessibilityLabel="Catat"
+        onPress={() => setOpen(true)}
         className="h-16 w-16 items-center justify-center rounded-full border border-white active:opacity-80"
         style={{ boxShadow: '0 10px 24px -6px rgba(11,42,85,0.28)' }}
       >
         <Gradient name="action" radius={999} />
         <Icon name="plus" color="#FFFFFF" />
       </Pressable>
+      <Sheet isOpen={isOpen} title="Catat apa?" onClose={close}>
+        <View>
+          {records.map(({ path, ...row }) => (
+            <ItemRow
+              key={path}
+              {...row}
+              onPress={() => {
+                close();
+                router.push(path);
+              }}
+            >
+              <Icon name="next" color="#3A4C6E" />
+            </ItemRow>
+          ))}
+        </View>
+        <Button variant="secondary" title="Batal" onPress={close} />
+      </Sheet>
     </View>
   );
 }

@@ -1,9 +1,11 @@
 import { contactSchema } from '@kendali/shared-schema';
+import { useState } from 'react';
 import { ScrollView, Text } from 'react-native';
 import { type Contact, createContact, findByName } from '@/lib/debts';
 import { formatMoney, isZero, subtractMoney } from '@/lib/money';
 import { useForm } from '@/lib/use-form';
 import { Button } from './button';
+import { Icon } from './icons';
 import { ItemRow } from './list';
 import { Sheet } from './sheet';
 import { TextField } from './text-field';
@@ -18,14 +20,19 @@ function balanceOf({ receivable, payable, isUsed }: Contact): string {
 
 interface ContactPickerProps {
   contacts: Contact[];
-  value: string;
+  values: string[];
+  /** Untuk pilihan banyak, dipanggil saat ditambah maupun dilepas. */
   onSelect: (contactId: string) => void;
+  /** Lembar tetap terbuka setelah memilih. */
+  isMulti?: boolean;
 }
 
-function ContactPicker({ contacts, value, onSelect }: ContactPickerProps) {
+function ContactPicker(props: ContactPickerProps & { onAdded: () => void }) {
+  const { contacts, values, onSelect, isMulti = false, onAdded } = props;
   const form = useForm(contactSchema, { name: '' }, async ({ name }) => {
-    const known = findByName(contacts, name);
-    onSelect((known ?? (await createContact(name))).contactId);
+    const { contactId } = findByName(contacts, name) ?? (await createContact(name));
+    if (!isMulti || !values.includes(contactId)) onSelect(contactId);
+    onAdded();
   });
   const typed = form.values.name.trim();
   const matches = contacts.filter(({ name }) => name.toLowerCase().includes(typed.toLowerCase()));
@@ -50,16 +57,21 @@ function ContactPicker({ contacts, value, onSelect }: ContactPickerProps) {
         {typed === '' && contacts.length === 0 && (
           <Text className="font-regular text-body text-ink-soft">Tulis nama teman pertamamu.</Text>
         )}
-        {matches.map((contact) => (
-          <ItemRow
-            key={contact.contactId}
-            person={contact.name}
-            name={contact.name}
-            detail={contact.contactId === value ? 'Dipilih' : balanceOf(contact)}
-            isSelected={contact.contactId === value}
-            onPress={() => onSelect(contact.contactId)}
-          />
-        ))}
+        {matches.map((contact) => {
+          const isSelected = values.includes(contact.contactId);
+          return (
+            <ItemRow
+              key={contact.contactId}
+              person={contact.name}
+              name={contact.name}
+              detail={isSelected ? 'Dipilih' : balanceOf(contact)}
+              isSelected={isSelected}
+              onPress={() => onSelect(contact.contactId)}
+            >
+              {isMulti && isSelected && <Icon name="check" color="#1F3C9A" />}
+            </ItemRow>
+          );
+        })}
       </ScrollView>
     </>
   );
@@ -67,10 +79,16 @@ function ContactPicker({ contacts, value, onSelect }: ContactPickerProps) {
 
 /** Lembar untuk memilih teman, atau menambah yang baru tanpa meninggalkan formulirnya. */
 export function ContactSheet({ isOpen, onClose, ...picker }: ContactPickerProps & { isOpen: boolean; onClose: () => void }) {
+  // Isian namanya dikosongkan setelah satu teman ditambah.
+  const [round, setRound] = useState(0);
   return (
     <Sheet isOpen={isOpen} title="Pilih teman" onClose={onClose}>
-      <ContactPicker {...picker} />
-      <Button variant="secondary" title="Batal" onPress={onClose} />
+      <ContactPicker key={round} {...picker} onAdded={() => setRound(round + 1)} />
+      <Button
+        variant={picker.isMulti ? 'primary' : 'secondary'}
+        title={picker.isMulti ? 'Selesai' : 'Batal'}
+        onPress={onClose}
+      />
     </Sheet>
   );
 }
